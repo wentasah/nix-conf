@@ -48,22 +48,6 @@
   };
   systemd.timers.nix-gc.timerConfig.WakeSystem = true;
 
-  system.autoUpgrade = {
-    enable = true;
-    flake = "github:wentasah/nix-conf";
-    flags = [ "--update-input" "nixpkgs" "--no-write-lock-file" ];
-    dates = "03:00";
-    persistent = false; # upgrade only at night
-    allowReboot = true;
-    rebootWindow = { lower = "01:00"; upper = "06:00"; };
-  };
-  systemd.timers.nixos-upgrade.timerConfig.WakeSystem = true;
-  # Prevent suspend while upgrading (the inhibitor is killed with the
-  # service's cgroup when the upgrade finishes)
-  systemd.services.nixos-upgrade.script = lib.mkBefore ''
-    ${config.systemd.package}/bin/systemd-inhibit --what=sleep:idle --why="NixOS upgrade" ${pkgs.coreutils}/bin/sleep infinity &
-  '';
-
   # Enable the COSMIC login manager
   services.displayManager.cosmic-greeter.enable = true;
 
@@ -83,6 +67,59 @@
   users.users.root.openssh.authorizedKeys.keys = [
     "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAII1uS4dwnJJtix6/UYXC4z5NGWIC9UqNSojQnL56zEFd wsh@steelpick (passwd)"
   ];
+
+  # Upgrade with comin, but only at night: comin runs only between
+  # 03:00 and 04:30 (instead of all the time) and stops itself after
+  # deployment, rebooting if the kernel/initrd changed.
+  services.comin = {
+    enable = true;
+    desktop.enable = true;
+    remotes = [{
+      name = "origin";
+      url = "https://github.com/wentasah/nix-conf.git";
+      branches.main.name = "stable";
+      poller.period = 600;
+    }];
+    postDeploymentCommand = pkgs.writeShellScript "comin-post-deploy" ''
+      case "$COMIN_STATUS" in
+        done|failed) ;;
+        *) exit 0 ;;
+      esac
+      booted="$(${pkgs.coreutils}/bin/readlink /run/booted-system/{initrd,kernel,kernel-modules})"
+      built="$(${pkgs.coreutils}/bin/readlink /nix/var/nix/profiles/system/{initrd,kernel,kernel-modules})"
+      hour=$(${pkgs.coreutils}/bin/date +%-H)
+      if [ "$booted" != "$built" ] && [ "$hour" -ge 1 ] && [ "$hour" -lt 6 ]; then
+        echo "comin: kernel/initrd changed - rebooting"
+        ${config.systemd.package}/bin/systemctl reboot
+      else
+        ${config.systemd.package}/bin/systemctl stop --no-block comin.service
+      fi
+    '';
+  };
+  systemd.services.comin.wantedBy = lib.mkForce [ ];
+  systemd.timers.comin = {
+    wantedBy = [ "timers.target" ];
+    timerConfig = {
+      OnCalendar = "03:00";
+      Persistent = false; # upgrade only at night
+      WakeSystem = true;
+    };
+  };
+  # Fallback stop when there was nothing to deploy
+  systemd.services.comin-stop = {
+    description = "Stop comin after the nightly upgrade window";
+    serviceConfig.Type = "oneshot";
+    serviceConfig.ExecStart = "${config.systemd.package}/bin/systemctl stop comin.service";
+    startAt = "04:30";
+  };
+  # Prevent suspend while comin runs
+  systemd.services.comin-inhibit-sleep = {
+    description = "Inhibit sleep while comin runs";
+    wantedBy = [ "comin.service" ];
+    bindsTo = [ "comin.service" ];
+    after = [ "comin.service" ];
+    serviceConfig.ExecStart = ''${config.systemd.package}/bin/systemd-inhibit --what=sleep:idle --why="NixOS upgrade (comin)" ${pkgs.coreutils}/bin/sleep infinity'';
+  };
 
   system.stateVersion = "26.05";
 }

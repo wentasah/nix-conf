@@ -2,7 +2,7 @@
   inputs = {
     #nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
     nixpkgs.url = "github:wentasah/nixpkgs/ci";
-    nixpkgs-stable.url = "github:NixOS/nixpkgs/nixos-26.05";
+    nixpkgs-stable.url = "github:NixOS/nixpkgs/nixos-26.11";
 
     bootvine = { url = "git+https://codeberg.org/wvhulle/bootvine"; inputs.nixpkgs.follows = "nixpkgs"; };
     carla-simulator = { url = "github:CTU-IIG/carla-simulator.nix"; inputs.nixpkgs.follows = "nixpkgs-stable"; };
@@ -16,7 +16,7 @@
     flake-compat.url = "https://flakehub.com/f/edolstra/flake-compat/1.tar.gz";
     gh-gfm-preview = { url = "github:thiagokokada/gh-gfm-preview"; inputs.nixpkgs.follows = "nixpkgs"; };
     home-manager = { url = "github:nix-community/home-manager"; inputs.nixpkgs.follows = "nixpkgs"; };
-    home-manager-stable = { url = "github:nix-community/home-manager/release-26.05"; inputs.nixpkgs.follows = "nixpkgs-stable"; };
+    home-manager-stable = { url = "github:nix-community/home-manager/release-26.11"; inputs.nixpkgs.follows = "nixpkgs-stable"; };
     iets = { url = "github:numtide/iets"; inputs.nixpkgs.follows = "nixpkgs"; };
     jail-nix.url = "sourcehut:~alexdavid/jail.nix";
     nix-autobahn = { url = "github:Lassulus/nix-autobahn"; inputs.nixpkgs.follows = "nixpkgs"; };
@@ -218,10 +218,13 @@
             }
           ];
         };
-        tvbox = nixpkgs.lib.nixosSystem {
+        tvbox = nixpkgs-stable.lib.nixosSystem {
           system = "x86_64-linux";
           specialArgs = { inherit inputs; };
-          modules = [ ./machines/tvbox/configuration.nix ];
+          modules = [
+            ./machines/tvbox/configuration.nix
+            inputs.comin.nixosModules.comin
+          ];
         };
 
       };
