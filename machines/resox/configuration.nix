@@ -136,7 +136,9 @@ in
       "claude-code"
       "copilot-language-server"
       "discord"
+      "discord-unwrapped"
       "drawio"
+      "firefox-esr-140-bin-unwrapped"
       "mfcl2700dwlpr"
       "saleae-logic"
       "saleae-logic-2"
@@ -151,6 +153,7 @@ in
     ];
     permittedInsecurePackages = [
       "radicle-node-1.10.3"
+      "firefox-esr-140-bin-unwrapped-140.17.0esr"
     ];
   };
 
@@ -202,7 +205,7 @@ in
     wget
   ];
 
-  programs.sysdig.enable = true;
+  # programs.sysdig.enable = true; # broken: "cat: updates/scap.ko.cer: No such file or directory"
 
   programs.firejail = {
     enable = true;
