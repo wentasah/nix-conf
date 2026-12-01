@@ -639,10 +639,10 @@
     "nixpkgs_2": {
       "locked": {
         "lastModified": 1795911899,
-        "narHash": "sha256-7VbllPO1ao/gwzAavXVqxRMT28I3u6B8KOjlqt28ND4=",
+        "narHash": "sha256-ydaC6HPhGen4PqJUM8lImYSSsYyR6tPT26C2o54o6iw=",
         "owner": "wentasah",
         "repo": "nixpkgs",
-        "rev": "eaf357d6e058911584932e8c88a9de1aa18030a9",
+        "rev": "df807487c19e06894186d45543e9cb4fed953eb1",
         "type": "github"
       },
       "original": {
