@@ -218,10 +218,13 @@
             }
           ];
         };
-        tvbox = nixpkgs.lib.nixosSystem {
+        tvbox = nixpkgs-stable.lib.nixosSystem {
           system = "x86_64-linux";
           specialArgs = { inherit inputs; };
-          modules = [ ./machines/tvbox/configuration.nix ];
+          modules = [
+            ./machines/tvbox/configuration.nix
+            inputs.comin.nixosModules.comin
+          ];
         };
 
       };
