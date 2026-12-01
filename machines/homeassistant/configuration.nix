@@ -11,6 +11,26 @@
 
   boot = {
     initrd.availableKernelModules = [ "xhci_pci" "usbhid" "usb_storage" ];
+    # TODO: Remove when https://github.com/NixOS/nixpkgs/pull/581990 appears in release
+    # linux-rpi 6.18's tools/include lacks __u128 needed by glibc 2.44
+    # headers, which breaks building resolve_btfids. Disable BTF to
+    # skip it. nixos-hardware's kernel.nix ignores boot.kernelPatches
+    # (it sets its own kernelPatches), so inject the config via
+    # argsOverride. Can be dropped once nixpkgs-stable has
+    # kernelPatches.tools_128bit_types.
+    kernelPackages = pkgs.linuxPackagesFor (pkgs.callPackage
+      "${inputs.nixos-hardware}/raspberry-pi/common/kernel.nix" {
+        rpiVersion = 4;
+        argsOverride.kernelPatches = with pkgs.kernelPatches; [
+          bridge_stp_helper
+          request_key_helper
+          {
+            name = "disable-btf";
+            patch = null;
+            structuredExtraConfig.DEBUG_INFO_BTF = lib.mkForce lib.kernel.no;
+          }
+        ];
+      });
   };
 
   fileSystems = {
@@ -22,7 +42,7 @@
   };
 
   nix = {
-    settings.experimental-features = "nix-command flakes";
+    settings.experimental-features = [ "nix-command" "flakes" ];
     settings.trusted-users = [ "root" "@wheel" ];
 
     # explicitly set nix-path, NIX_PATH to nixpkgs from system registry
