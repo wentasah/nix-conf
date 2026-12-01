@@ -446,9 +446,9 @@ in
 #   };
 
   # Make the authoritative version of NOVA available also from the internal repo
-  fileSystems."/home/wsh/vyuka/osy/cviceni/nova/nova" = {
+  fileSystems."/home/wsh/vyuka/osy/cviceni/nova/nova64" = {
     options = [ "bind" ];
-    device = "/home/wsh/vyuka/osy/pages/nova";
+    device = "/home/wsh/vyuka/osy/pages/nova64";
     fsType = "none";
   };
 
