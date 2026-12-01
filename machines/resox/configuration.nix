@@ -3,7 +3,9 @@
 # and in the NixOS manual (accessible by running ‘nixos-help’).
 
 { config, pkgs, ... }:
-
+let
+  fast-nix-gc = config.services.fast-nix-gc.package;
+in
 {
   imports =
     [ # Include the results of the hardware scan.
@@ -55,6 +57,15 @@
   # networking.proxy.default = "http://user:password@proxy:port/";
   # networking.proxy.noProxy = "127.0.0.1,localhost,internal.domain";
 
+  services.fast-nix-gc = {
+    enable = true;
+    automatic = true;
+    deleteOlderThan = "4d";
+    persistent = true;
+    dates = [ "weekly" ];
+    randomizedDelaySec = "1h";
+  };
+
   networking.wireguard.enable = true;
 
   # Select internationalisation properties.
@@ -80,7 +91,7 @@
     RestartSec = "1min";
   };
 
-  systemd.services.nix-gc.serviceConfig = {
+  systemd.services.fast-nix-gc.serviceConfig = {
     CPUSchedulingPolicy = "idle";
     IOSchedulingClass = "idle";
   };
@@ -125,7 +136,9 @@
       "claude-code"
       "copilot-language-server"
       "discord"
+      "discord-unwrapped"
       "drawio"
+      "firefox-esr-140-bin-unwrapped"
       "mfcl2700dwlpr"
       "saleae-logic"
       "saleae-logic-2"
@@ -140,6 +153,7 @@
     ];
     permittedInsecurePackages = [
       "radicle-node-1.10.3"
+      "firefox-esr-140-bin-unwrapped-140.17.0esr"
     ];
   };
 
@@ -157,6 +171,7 @@
     compsize
     ddrescue
     emacs-nox
+    fast-nix-gc
     file
     firefox
     foxglove-studio
@@ -190,7 +205,7 @@
     wget
   ];
 
-  programs.sysdig.enable = true;
+  # programs.sysdig.enable = true; # broken: "cat: updates/scap.ko.cer: No such file or directory"
 
   programs.firejail = {
     enable = true;
