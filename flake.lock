@@ -454,11 +454,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796151236,
-        "narHash": "sha256-tdG5NFXpecUiIux2WFWwZjITT/PsoUO05z8JF57ZGd0=",
+        "lastModified": 1796189395,
+        "narHash": "sha256-xr/FfpZjF1qmFnUuDry85OVaPGGtpDD6W3QtXyi/ssA=",
         "owner": "numtide",
         "repo": "iets",
-        "rev": "f00933da145b4eac88b3971b6d059a02c313e1bc",
+        "rev": "b7307ffca21d98366d2ea6b703226c87e4381aea",
         "type": "github"
       },
       "original": {
@@ -636,11 +636,11 @@
     },
     "nixpkgs_2": {
       "locked": {
-        "lastModified": 1795911899,
-        "narHash": "sha256-e1y3UIgmPwNnfVYaShC8ZDcBBAzT9vSdFLQov+rh4tM=",
+        "lastModified": 1796087880,
+        "narHash": "sha256-EQSNocoKhfsHqY5s5gYCtABrBoPn/5HmtVgNTSjLaf8=",
         "owner": "wentasah",
         "repo": "nixpkgs",
-        "rev": "6225dd5c092f33e1e1da8329504423d9c9de2c30",
+        "rev": "f885659ad401df68682a3da59361f649ab27dd84",
         "type": "github"
       },
       "original": {
