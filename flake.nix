@@ -170,7 +170,6 @@
                     claude-code
                     dix
                     ;
-                  krita = prev.callPackage ./pkgs/krita-fix.nix { };
                 })
               ];
             }
@@ -191,9 +190,6 @@
             {
               nixpkgs.overlays = [
                 stable-overlay
-                (final: prev: {
-                  krita = prev.callPackage ./pkgs/krita-fix.nix { };
-                })
               ];
             }
           ];
