@@ -32,6 +32,7 @@
     gitMinimal
     kitty.terminfo
     kodi-wayland
+    libcec
   ]);
 
   programs.yazi.enable = true;
@@ -56,7 +57,7 @@
 
   users.users.tv = {
     isNormalUser = true;
-    extraGroups = [ "audio" "video" ];
+    extraGroups = [ "audio" "video" "dialout" ];
   };
 
   services.displayManager.autoLogin = {
