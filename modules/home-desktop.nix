@@ -86,6 +86,7 @@
     mission-center
     musescore
     okteta
+    opencode-desktop
     pavucontrol
     pdfpc
     pinta
