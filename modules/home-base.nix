@@ -152,6 +152,7 @@ in
     nurl
     odt2txt
     oils-for-unix
+    opencode
     ouch
     p7zip
     pandoc
