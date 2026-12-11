@@ -27,9 +27,9 @@ set -x
 
 NIXPKGS_DIR=$HOME/nix/nixpkgs  # hardcoded in nix-conf merge
 STABLE_INPUTS=(nixpkgs-stable home-manager-stable)
-NIXPKGS_ART=ci-nixpkgs  # artifacts of the nixpkgs-update job
-UPDATE_ART=ci-update  # artifacts of the update jobs
-BUILD_ART=ci-build    # artifacts of the build jobs (opal mounts $UPDATE_ART read-only there)
+NIXPKGS_ARTIFACTS=ci-nixpkgs  # artifacts of the nixpkgs-update job
+UPDATE_ARTIFACTS=ci-update  # artifacts of the update jobs
+BUILD_ARTIFACTS=ci-build    # artifacts of the build jobs (opal mounts $UPDATE_ARTIFACTS read-only there)
 NOTIFY_CHECKS=(steelpick)  # send diffs (after push) and build failures of these to Matrix
 MAX_RETRIES=2  # rerun unstable chain after up to this many consecutive failures
 # Persistent across runs (HOME of the jobs is persistent, see .opal/bootstrap.sh)
@@ -57,8 +57,8 @@ fetch_branch() {
 cmd_nixpkgs_update() {
     local nix_conf env
     nix_conf=$(realpath bin/nix-conf)
-    mkdir -p "$NIXPKGS_ART"
-    env=$(realpath "$NIXPKGS_ART")/ci.env
+    mkdir -p "$NIXPKGS_ARTIFACTS"
+    env=$(realpath "$NIXPKGS_ARTIFACTS")/ci.env
     echo "NIX_CI_NIXPKGS_UPDATED=0" > "$env"
     cd "$NIXPKGS_DIR"
     git diff-index --quiet HEAD -- || die "$NIXPKGS_DIR is dirty"
@@ -109,14 +109,14 @@ should_run_unstable() {
 cmd_update() {
     local branch=$1 inputs old failures=
     assert_valid_branch "$branch"
-    mkdir -p "$UPDATE_ART"
+    mkdir -p "$UPDATE_ARTIFACTS"
     # Build exactly what is committed (opal snapshots include dirty changes)
     git reset --quiet --hard HEAD
     old=$(fetch_branch "$branch")
 
     if [[ $branch == unstable ]]; then
         if ! should_run_unstable "$old"; then
-            echo "NIX_CI_UPDATED=0" > "$UPDATE_ART/ci.env"
+            echo "NIX_CI_UPDATED=0" > "$UPDATE_ARTIFACTS/ci.env"
             return
         fi
         # Count this run as failed until cmd_push succeeds
@@ -143,13 +143,13 @@ cmd_update() {
         [[ $branch != unstable ]] || set_failures unstable 0
     fi
 
-    cp flake.lock "$UPDATE_ART/flake.lock"
-    echo "NIX_CI_UPDATED=$updated" > "$UPDATE_ART/ci.env"
+    cp flake.lock "$UPDATE_ARTIFACTS/flake.lock"
+    echo "NIX_CI_UPDATED=$updated" > "$UPDATE_ARTIFACTS/ci.env"
 }
 
 use_updated_lock() {
-    [[ -f $UPDATE_ART/flake.lock ]] || die "$UPDATE_ART/flake.lock missing (artifact of the update job)"
-    cp --remove-destination "$UPDATE_ART/flake.lock" flake.lock
+    [[ -f $UPDATE_ARTIFACTS/flake.lock ]] || die "$UPDATE_ARTIFACTS/flake.lock missing (artifact of the update job)"
+    cp --remove-destination "$UPDATE_ARTIFACTS/flake.lock" flake.lock
 }
 
 cmd_build() {
@@ -164,15 +164,15 @@ cmd_build() {
                jq -r --arg n "$name" 'to_entries[] | select(.value | index($n)) | "\(.key).\($n)"')
     [[ -n $attr ]] || die "check '$name' not found"
     [[ $attr != *$'\n'* ]] || die "check '$name' exists for multiple systems: "$attr
-    mkdir -p "$BUILD_ART"
+    mkdir -p "$BUILD_ARTIFACTS"
     # Log goes to the job log and $name.log (for notify_build_failure)
-    if ! nix build -L --no-link --print-out-paths ".#checks.$attr" 2>&1 > "$BUILD_ART/$name.out" |
-            tee "$BUILD_ART/$name.log"; then
-        rm -f "$BUILD_ART/$name.out"
-        notify_build_failure "$name" "$BUILD_ART/$name.log"
+    if ! nix build -L --no-link --print-out-paths ".#checks.$attr" 2>&1 > "$BUILD_ARTIFACTS/$name.out" |
+            tee "$BUILD_ARTIFACTS/$name.log"; then
+        rm -f "$BUILD_ARTIFACTS/$name.out"
+        notify_build_failure "$name" "$BUILD_ARTIFACTS/$name.log"
         die "build of $name failed"
     fi
-    out=$(cat "$BUILD_ART/$name.out")  # also for record_pushed
+    out=$(cat "$BUILD_ARTIFACTS/$name.out")  # also for record_pushed
     if [[ -n ${ATTIC_CACHE:-} ]]; then
         attic push "$ATTIC_CACHE" $out
     fi
@@ -186,7 +186,7 @@ cmd_build() {
 diff_and_root() {
     local name=$1 out=$2 root=$NIX_CI_GCROOTS/$1
     if [[ -L $root ]]; then
-        dix --color=never diff "$(readlink "$root")" "$out" | tee "$BUILD_ART/$name.diff"
+        dix --color=never diff "$(readlink "$root")" "$out" | tee "$BUILD_ARTIFACTS/$name.diff"
     else
         echo "No previous result of $name - no diff"
     fi
@@ -233,7 +233,7 @@ record_pushed() {
     [[ -n ${NIX_CI_GCROOTS:-} ]] || return 0
     dir=$NIX_CI_GCROOTS/$branch
     mkdir -p "$dir"
-    for f in "$BUILD_ART"/*.out; do
+    for f in "$BUILD_ARTIFACTS"/*.out; do
         [[ -f $f ]] || continue
         name=$(basename "$f" .out)
         ln -sfn "$(cat "$f")" "$dir/$name"
@@ -258,7 +258,7 @@ md_code() { sed 's/^/    /' "$1"; }
 notify_success_diff() {
     local branch=$1 subject=$2 name f msg="" files=()
     for name in "${NOTIFY_CHECKS[@]}"; do
-        f=$BUILD_ART/$name.diff
+        f=$BUILD_ARTIFACTS/$name.diff
         [[ -s $f ]] || continue
         msg+=$'\n\n'"$name:"$'\n\n'"$(md_code "$f")"
         files+=("$f")
