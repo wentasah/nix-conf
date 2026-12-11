@@ -89,6 +89,7 @@ in
     help2man
     home-manager
     htop
+    htpasswd
     hunspellDicts.cs_CZ
     hunspellDicts.en_US
     hydra-check
