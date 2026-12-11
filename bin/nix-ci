@@ -107,6 +107,7 @@ should_run_unstable() {
 }
 
 cmd_update() {
+    (( $# == 1 )) || die "usage: $0 update stable|unstable"
     local branch=$1 inputs old failures=
     assert_valid_branch "$branch"
     mkdir -p "$UPDATE_ARTIFACTS"
@@ -153,6 +154,7 @@ use_updated_lock() {
 }
 
 cmd_build() {
+    (( $# == 1 )) || die "usage: $0 build CHECK"
     local name=$1 attr out
     if [[ ${NIX_CI_UPDATED:-} != 1 ]]; then
         echo "Nothing updated - skipping build of $name"
@@ -194,6 +196,7 @@ diff_and_root() {
 }
 
 cmd_push() {
+    (( $# == 1 )) || die "usage: $0 push stable|unstable"
     local branch=$1 old commit
     assert_valid_branch "$branch"
     if [[ ${NIX_CI_UPDATED:-} != 1 ]]; then
@@ -283,12 +286,10 @@ notify_build_failure() {
 }
 
 case "${1:-}" in
-    nixpkgs-update) cmd_nixpkgs_update; exit ;;
-esac
-[[ $# -eq 2 ]] || die "usage: $0 nixpkgs-update | update|build|push ARG"
-case "$1" in
-    update) cmd_update "$2" ;;
-    build)  cmd_build "$2" ;;
-    push)   cmd_push "$2" ;;
-    *) die "unknown command '$1'" ;;
+    nixpkgs-update) cmd_nixpkgs_update ;;
+    update) cmd_update "${@:2}" ;;
+    build)  cmd_build "${@:2}" ;;
+    push)   cmd_push "${@:2}" ;;
+    "") die "usage: $0 nixpkgs-update | update|build|push ARG" ;;
+    *)  die "unknown command '$1'" ;;
 esac
