@@ -71,6 +71,7 @@
           inherit (nix-autobahn.packages.${system}) nix-autobahn;
           flamenco = final.callPackage ./pkgs/flamenco {};
           foxglove-studio = final.callPackage ./pkgs/foxglove-studio { };
+          htpasswd = final.callPackage ./pkgs/htpasswd.nix { };
           gh-gfm-preview = inputs.gh-gfm-preview.outputs.packages.${system}.default;
           nautilus-image-converter = final.callPackage ./pkgs/nautilus-image-converter.nix { };
           ros2nix = inputs.ros2nix.outputs.packages.${system}.ros2nix;
