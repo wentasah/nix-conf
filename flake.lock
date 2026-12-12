@@ -11,11 +11,11 @@
         "rust-overlay": "rust-overlay"
       },
       "locked": {
-        "lastModified": 1796583441,
-        "narHash": "sha256-6cezNaNv+jHJj/Q0uNv/As1L85IhLQhxT/D2KPud8Hw=",
+        "lastModified": 1797065457,
+        "narHash": "sha256-u9kTqWlbUrHdi/qwEp2+iMcmJsEhSw79CnUDdCF50nc=",
         "ref": "refs/heads/main",
-        "rev": "c3011df9d1df0a1fb9c4bb75a8c009e9d09f533b",
-        "revCount": 203,
+        "rev": "35cfff6f77af4af4f3eed4501d0b4312512b4d43",
+        "revCount": 229,
         "type": "git",
         "url": "https://codeberg.org/wvhulle/bootvine"
       },
@@ -147,11 +147,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796979192,
-        "narHash": "sha256-T1viG59/l2SF33X0qPimT9HPihM5OKn98RDQc7iyRU0=",
+        "lastModified": 1797040708,
+        "narHash": "sha256-NW4FXc96hUnaigqpdm1fKxq9ACZ11wC6mMQk6xBnRTo=",
         "owner": "nix-community",
         "repo": "emacs-overlay",
-        "rev": "7e94718b98bb879cc0e5b27e8d7ee0c20ea71a40",
+        "rev": "59f20113961b7b0124a61d623fb9dc14ed7e4c3b",
         "type": "github"
       },
       "original": {
@@ -412,11 +412,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796790674,
-        "narHash": "sha256-QaGnMLLsQ5OAAZmbvCPVN3gzJbgQKctlXnc/ObujPvY=",
+        "lastModified": 1797038586,
+        "narHash": "sha256-BAeblF1vhRSieACIPO/f7nRQf3Sg+SjUnzUfTohkbkg=",
         "owner": "nix-community",
         "repo": "home-manager",
-        "rev": "24e60be4c1e46ad242ef55631be1eabcb5f4065e",
+        "rev": "0b24159c6be524bdfa9f757e679c3d3f35cae85e",
         "type": "github"
       },
       "original": {
@@ -783,11 +783,11 @@
         "treefmt-nix": "treefmt-nix_2"
       },
       "locked": {
-        "lastModified": 1796989244,
-        "narHash": "sha256-PUJQV3hxamWobDHflPEi9FDoQdLhzSQVXpcnBRs0Djc=",
+        "lastModified": 1797056540,
+        "narHash": "sha256-n01yrAjjmibeIEs4No+WAyHp+KwrNLQ5Q70OcEkUNLA=",
         "owner": "wentasah",
         "repo": "ros2nix",
-        "rev": "51d96355230c34e54001dcbdf18f02a48ab5fb96",
+        "rev": "2d36beebca4b856ffccd651747441f21ce8a4516",
         "type": "github"
       },
       "original": {
@@ -799,11 +799,11 @@
     "rosdistro": {
       "flake": false,
       "locked": {
-        "lastModified": 1796953836,
-        "narHash": "sha256-4PKYiMEhmFxxzsD91wVTFgWhk51cJc5RHoP1SxSo3dQ=",
+        "lastModified": 1797009248,
+        "narHash": "sha256-AD1AI38ItA4QaX9PB7xlr4GMe4eBexbfn7MpchA3m+Y=",
         "owner": "ros",
         "repo": "rosdistro",
-        "rev": "db6b21c8f35cc7e933461e097b1c6d5286445fe6",
+        "rev": "e455b42bfe928e3a350064c53631cefdc95a438c",
         "type": "github"
       },
       "original": {
