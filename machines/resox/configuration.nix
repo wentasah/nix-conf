@@ -43,6 +43,9 @@ in
   boot.binfmt.emulatedSystems = [ "armv7l-linux" "aarch64-linux" ];
 
   services.bootvine.enable = true;
+  services.kmscon.enable = true;
+  services.kmscon.config.font-name = "JetBrainsMono Nerd Font Mono";
+  services.kmscon.config.font-size = 18;
 
   networking.hostName = "resox"; # Define your hostname.
   # networking.wireless.enable = true;  # Enables wireless support via wpa_supplicant.
@@ -237,6 +240,7 @@ in
   fonts.packages = with pkgs; [
     noto-fonts
     liberation_ttf
+    nerd-fonts.jetbrains-mono
   ];
 
   environment.homeBinInPath = true;
