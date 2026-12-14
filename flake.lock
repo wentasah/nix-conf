@@ -919,11 +919,11 @@
         "treefmt-nix": "treefmt-nix_2"
       },
       "locked": {
-        "lastModified": 1797056540,
-        "narHash": "sha256-n01yrAjjmibeIEs4No+WAyHp+KwrNLQ5Q70OcEkUNLA=",
+        "lastModified": 1797239136,
+        "narHash": "sha256-9tSO+4yOI+R4ygL+cMKgynpxYCmuYfBPZEEV//sJtQY=",
         "owner": "wentasah",
         "repo": "ros2nix",
-        "rev": "2d36beebca4b856ffccd651747441f21ce8a4516",
+        "rev": "8afcfed841c02aeab290291a86c520f068260ca0",
         "type": "github"
       },
       "original": {
@@ -935,11 +935,11 @@
     "rosdistro": {
       "flake": false,
       "locked": {
-        "lastModified": 1797009248,
-        "narHash": "sha256-AD1AI38ItA4QaX9PB7xlr4GMe4eBexbfn7MpchA3m+Y=",
+        "lastModified": 1797139366,
+        "narHash": "sha256-Fr31XN1886A4iIzcgshkATKpAe6beHQxYavefdLPJEA=",
         "owner": "ros",
         "repo": "rosdistro",
-        "rev": "e455b42bfe928e3a350064c53631cefdc95a438c",
+        "rev": "268326e874d6ea096e0ffe306feed8904ed86df8",
         "type": "github"
       },
       "original": {
