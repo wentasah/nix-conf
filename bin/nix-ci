@@ -117,13 +117,8 @@ cmd_update() {
         set_failures unstable "$failures"
     fi
 
-    if [[ $branch == stable ]]; then
-        inputs=("${STABLE_INPUTS[@]}")
-        echo "Updating inputs: ${inputs[*]}"
-    else
-        inputs=()  # all inputs
-        echo "Updating all inputs"
-    fi
+    inputs=()  # all inputs
+    [[ $branch == unstable ]] || inputs=("${STABLE_INPUTS[@]}")
     nix flake update "${inputs[@]}"
 
     # Something to do only if the result differs from what is already
