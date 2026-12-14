@@ -54,8 +54,8 @@ container = "/opal/home/.ssh"
 read_only = true
 
 [[bootstrap.mounts]]
-host = "mounts/attic"
-container = "/opal/home/.config/attic"
+host = "mounts/celler"
+container = "/opal/home/.config/celler"
 read_only = true
 
 [[bootstrap.mounts]]

@@ -175,8 +175,8 @@ cmd_build() {
         die "build of $name failed"
     fi
     out=$(cat "$BUILD_ARTIFACTS/$name.out")  # also for record_pushed
-    if [[ -n ${ATTIC_CACHE:-} ]]; then
-        attic push "$ATTIC_CACHE" $out
+    if [[ -n ${CELLER_CACHE:-} ]]; then
+        celler push "$CELLER_CACHE" $out
     fi
     if [[ -n ${NIX_CI_GCROOTS:-} ]]; then
         diff_and_root "$name" "$out"

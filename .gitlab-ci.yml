@@ -25,7 +25,7 @@ default:
   image: docker.io/library/alpine:3.20  # only provides /bin/sh; tools come from /nix
 
 variables:
-  ATTIC_CACHE: wsh  # leave empty to not push build results to attic
+  CELLER_CACHE: wsh  # leave empty to not push build results to celler
 
 .update:
   stage: update
