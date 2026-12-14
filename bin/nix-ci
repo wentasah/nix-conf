@@ -142,6 +142,11 @@ cmd_update() {
     printf 'NIX_CI_UPDATED=%s\nNIX_CI_BRANCH=%s\n' "$updated" "$branch" > "$UPDATE_ARTIFACTS/ci.env"
 }
 
+# Exit successfully unless the update job of this chain updated something
+exit_unless_updated() {
+    [[ ${NIX_CI_UPDATED:-} == 1 ]] || { echo "Nothing updated - skipping $1"; exit 0; }
+}
+
 use_updated_lock() {
     [[ -f $UPDATE_ARTIFACTS/flake.lock ]] || die "$UPDATE_ARTIFACTS/flake.lock missing (artifact of the update job)"
     cp --remove-destination "$UPDATE_ARTIFACTS/flake.lock" flake.lock
@@ -149,10 +154,7 @@ use_updated_lock() {
 
 cmd_build() {
     local name=$1 attr out
-    if [[ ${NIX_CI_UPDATED:-} != 1 ]]; then
-        echo "Nothing updated - skipping build of $name"
-        return
-    fi
+    exit_unless_updated "build of $name"
     use_updated_lock
     # Find the system of the check, e.g. resox -> x86_64-linux.resox
     attr=$(nix eval --json .#checks --apply 'builtins.mapAttrs (_: builtins.attrNames)' |
@@ -194,10 +196,7 @@ diff_and_root() {
 
 cmd_push() {
     local branch=$1 old commit
-    if [[ ${NIX_CI_UPDATED:-} != 1 ]]; then
-        echo "Nothing updated - not pushing $branch"
-        return
-    fi
+    exit_unless_updated "push to $branch"
     git reset --quiet --hard HEAD
     local main subject
     main=$(git rev-parse HEAD)
