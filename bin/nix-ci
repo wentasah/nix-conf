@@ -19,7 +19,7 @@
 #   nix-ci nixpkgs-update
 #   nix-ci update stable|unstable   # writes ci-update/{flake.lock,ci.env}
 #   nix-ci build CHECK              # e.g. steelpick (from checks.<system>.steelpick)
-#                                   # writes ci-build/CHECK.{out,diff} (diff vs. previous run)
+#                                   # writes ci-build/CHECK.{out,diff} (diff vs. the result last pushed)
 #   nix-ci push stable|unstable
 
 set -euo pipefail
@@ -40,13 +40,6 @@ export GIT_COMMITTER_NAME=nix-conf GIT_COMMITTER_EMAIL=nix-conf@localhost
 
 die() { echo "error: $*" >&2; exit 1; }
 
-assert_valid_branch() {
-    case "$1" in
-        stable|unstable) ;;
-        *) die "unknown branch '$1'" ;;
-    esac
-}
-
 # Fetch origin/$1 if it exists; print its commit (empty if it doesn't)
 fetch_branch() {
     if git fetch --quiet origin "+refs/heads/$1:refs/remotes/origin/$1" 2>/dev/null; then
@@ -62,9 +55,11 @@ cmd_nixpkgs_update() {
     echo "NIX_CI_NIXPKGS_UPDATED=0" > "$env"
     cd "$NIXPKGS_DIR"
     git diff-index --quiet HEAD -- || die "$NIXPKGS_DIR is dirty"
-    git fetch origin nixos-unstable
+    # Full refnames: a short name such as origin/nixos-unstable can be
+    # shadowed (e.g. by a stray .git/origin/nixos-unstable file)
+    git fetch origin +refs/heads/nixos-unstable:refs/remotes/origin/nixos-unstable
     git fetch --quiet wentasah
-    git update-ref refs/heads/nixos-unstable origin/nixos-unstable
+    git update-ref refs/heads/nixos-unstable refs/remotes/origin/nixos-unstable
     "$nix_conf" merge
 
     # Publish the result as in publish_ci_update() in nix-conf
@@ -81,56 +76,45 @@ cmd_nixpkgs_update() {
     echo "NIX_CI_NIXPKGS_UPDATED=1" > "$env"
 }
 
-# Number of consecutive unsuccessful runs of the $1 chain. A run counts
-# as unsuccessful from its update job until its push job succeeds.
-get_failures() { cat "$STATE_DIR/$1-failures" 2>/dev/null || echo 0; }
-set_failures() { mkdir -p "$STATE_DIR"; echo "$2" > "$STATE_DIR/$1-failures"; }
+# Number of consecutive unsuccessful runs of the unstable chain (the
+# only one that is retried). A run counts as unsuccessful from its
+# update job until its push job succeeds.
+get_failures() { cat "$STATE_DIR/unstable-failures" 2>/dev/null || echo 0; }
+set_failures() { mkdir -p "$STATE_DIR"; echo "$1" > "$STATE_DIR/unstable-failures"; }
 
-# Decide whether to run the unstable chain; set $failures to the
-# value to store if it runs
+# Decide whether to run the unstable chain (old commit of
+# origin/unstable in $1); if so, count this run as failed until
+# cmd_push succeeds
 should_run_unstable() {
     local old=$1 prev
-    prev=$(get_failures unstable)
+    prev=$(get_failures)
     if [[ ${NIX_CI_NIXPKGS_UPDATED:-} == 1 ]]; then
-        echo "nixpkgs updated"
+        echo "nixpkgs updated"; prev=0
     elif [[ -z $old ]] || ! git merge-base --is-ancestor HEAD "$old"; then
-        echo "main changed"
+        echo "main changed"; prev=0
     elif (( prev >= 1 && prev <= MAX_RETRIES )); then
         echo "previous $prev run(s) failed - retrying"
-        failures=$((prev + 1))
-        return 0
     else
         echo "nixpkgs and main unchanged, $prev previous failure(s) - skipping unstable"
         return 1
     fi
-    failures=1
+    set_failures $((prev + 1))
 }
 
 cmd_update() {
-    (( $# == 1 )) || die "usage: $0 update stable|unstable"
-    local branch=$1 inputs old failures=
-    assert_valid_branch "$branch"
+    local branch=$1 inputs old
     mkdir -p "$UPDATE_ARTIFACTS"
     # Build exactly what is committed (opal snapshots include dirty changes)
     git reset --quiet --hard HEAD
     old=$(fetch_branch "$branch")
 
-    if [[ $branch == unstable ]]; then
-        if ! should_run_unstable "$old"; then
-            echo "NIX_CI_UPDATED=0" > "$UPDATE_ARTIFACTS/ci.env"
-            return
-        fi
-        # Count this run as failed until cmd_push succeeds
-        set_failures unstable "$failures"
+    if [[ $branch == unstable ]] && ! should_run_unstable "$old"; then
+        echo "NIX_CI_UPDATED=0" > "$UPDATE_ARTIFACTS/ci.env"
+        return
     fi
 
-    if [[ $branch == stable ]]; then
-        inputs=("${STABLE_INPUTS[@]}")
-        echo "Updating inputs: ${inputs[*]}"
-    else
-        inputs=()  # all inputs
-        echo "Updating all inputs"
-    fi
+    inputs=()  # all inputs
+    [[ $branch == stable ]] && inputs=("${STABLE_INPUTS[@]}")
     nix flake update "${inputs[@]}"
 
     # Something to do only if the result differs from what is already
@@ -141,11 +125,17 @@ cmd_update() {
     if [[ -n $old && $(git rev-parse "$old^{tree}") == "$new" ]]; then
         echo "origin/$branch is up to date - nothing to do"
         updated=0
-        [[ $branch != unstable ]] || set_failures unstable 0
+        [[ $branch == unstable ]] && set_failures 0
     fi
 
     cp flake.lock "$UPDATE_ARTIFACTS/flake.lock"
-    echo "NIX_CI_UPDATED=$updated" > "$UPDATE_ARTIFACTS/ci.env"
+    # NIX_CI_BRANCH: for diff_and_root in the build jobs
+    printf 'NIX_CI_UPDATED=%s\nNIX_CI_BRANCH=%s\n' "$updated" "$branch" > "$UPDATE_ARTIFACTS/ci.env"
+}
+
+# Exit successfully unless the update job of this chain updated something
+exit_unless_updated() {
+    [[ ${NIX_CI_UPDATED:-} == 1 ]] || { echo "Nothing updated - skipping $1"; exit 0; }
 }
 
 use_updated_lock() {
@@ -154,12 +144,8 @@ use_updated_lock() {
 }
 
 cmd_build() {
-    (( $# == 1 )) || die "usage: $0 build CHECK"
     local name=$1 attr out
-    if [[ ${NIX_CI_UPDATED:-} != 1 ]]; then
-        echo "Nothing updated - skipping build of $name"
-        return
-    fi
+    exit_unless_updated "build of $name"
     use_updated_lock
     # Find the system of the check, e.g. resox -> x86_64-linux.resox
     attr=$(nix eval --json .#checks --apply 'builtins.mapAttrs (_: builtins.attrNames)' |
@@ -175,36 +161,30 @@ cmd_build() {
         die "build of $name failed"
     fi
     out=$(cat "$BUILD_ARTIFACTS/$name.out")  # also for record_pushed
-    if [[ -n ${CELLER_CACHE:-} ]]; then
-        celler push "$CELLER_CACHE" $out
-    fi
-    if [[ -n ${NIX_CI_GCROOTS:-} ]]; then
-        diff_and_root "$name" "$out"
-    fi
+    [[ -n ${CELLER_CACHE:-} ]] && celler push "$CELLER_CACHE" $out
+    [[ -z ${NIX_CI_GCROOTS:-} ]] || diff_and_root "$name" "$out"
 }
 
-# Show `dix diff` between the result of the previous run (GC root
-# $NIX_CI_GCROOTS/$1) and $2, then make $2 the new GC root
+# Show `dix diff` between the result last pushed to $NIX_CI_BRANCH
+# ($NIX_CI_GCROOTS/BRANCH/$1, see record_pushed) and $2, then make $2
+# the GC root $NIX_CI_GCROOTS/$1 (protects it from GC until it is
+# pushed). Diffing against the previous build instead would make the
+# notified diffs miss builds whose chain was not pushed.
 diff_and_root() {
     local name=$1 out=$2 root=$NIX_CI_GCROOTS/$1
-    if [[ -L $root ]]; then
-        dix --color=never diff "$(readlink "$root")" "$out" | tee "$BUILD_ARTIFACTS/$name.diff"
+    local pushed=$NIX_CI_GCROOTS/${NIX_CI_BRANCH:?}/$1
+    if [[ -L $pushed ]]; then
+        dix --color=never diff "$(readlink "$pushed")" "$out" | tee "$BUILD_ARTIFACTS/$name.diff"
     else
-        echo "No previous result of $name - no diff"
+        echo "No result of $name pushed to $NIX_CI_BRANCH - no diff"
     fi
     ln -sfn "$out" "$root"
 }
 
 cmd_push() {
-    (( $# == 1 )) || die "usage: $0 push stable|unstable"
-    local branch=$1 old commit
-    assert_valid_branch "$branch"
-    if [[ ${NIX_CI_UPDATED:-} != 1 ]]; then
-        echo "Nothing updated - not pushing $branch"
-        return
-    fi
+    local branch=$1 old commit main subject
+    exit_unless_updated "push to $branch"
     git reset --quiet --hard HEAD
-    local main subject
     main=$(git rev-parse HEAD)
     subject=$(git log -1 --format=%s "$main")
 
@@ -223,7 +203,7 @@ cmd_push() {
     commit=$(git rev-parse HEAD)
 
     git push origin "$commit:refs/heads/$branch"
-    [[ $branch != unstable ]] || set_failures unstable 0
+    [[ $branch == unstable ]] && set_failures 0
     record_pushed "$branch" "$commit"
     notify_success_diff "$branch" "$subject"
 }
@@ -254,8 +234,8 @@ matrix_send() {
         echo "warning: Matrix notification failed" >&2
 }
 
-# Indent text in file $1 to make it a markdown code block
-md_code() { sed 's/^/    /' "$1"; }
+# Indent text on stdin to make it a markdown code block
+md_code() { sed 's/^/    /'; }
 
 # Send diffs of NOTIFY_CHECKS (artifacts of the build jobs) to Matrix
 notify_success_diff() {
@@ -263,7 +243,7 @@ notify_success_diff() {
     for name in "${NOTIFY_CHECKS[@]}"; do
         f=$BUILD_ARTIFACTS/$name.diff
         [[ -s $f ]] || continue
-        msg+=$'\n\n'"$name:"$'\n\n'"$(md_code "$f")"
+        msg+=$'\n\n'"$name:"$'\n\n'"$(md_code < "$f")"
         files+=("$f")
     done
     [[ -n $msg ]] || return 0
@@ -275,21 +255,18 @@ notify_success_diff() {
 notify_build_failure() {
     local name=$1 log=$2 errors
     [[ " ${NOTIFY_CHECKS[*]} " == *" $name "* ]] || return 0
-    errors=$(mktemp)
     # From the first error to the end (nix prints the failed builder's
     # last log lines after the error), at most 50 lines
-    sed -n '/^error:/,$p' "$log" | tail -n 50 > "$errors"
-    [[ -s $errors ]] || tail -n 20 "$log" > "$errors"
+    errors=$(sed -n '/^error:/,$p' "$log" | tail -n 50)
+    [[ -z $errors ]] && errors=$(tail -n 20 "$log")
     matrix_send "nix-conf CI: build of $name failed ($(git log -1 --format=%s HEAD))" \
-                $'\n\n'"$(md_code "$errors")" "$log"
-    rm -f "$errors"
+                $'\n\n'"$(md_code <<< "$errors")" "$log"
 }
 
-case "${1:-}" in
-    nixpkgs-update) cmd_nixpkgs_update ;;
-    update) cmd_update "${@:2}" ;;
-    build)  cmd_build "${@:2}" ;;
-    push)   cmd_push "${@:2}" ;;
-    "") die "usage: $0 nixpkgs-update | update|build|push ARG" ;;
-    *)  die "unknown command '$1'" ;;
+case "$# $*" in
+    "1 nixpkgs-update") cmd_nixpkgs_update ;;
+    "2 update stable"|"2 update unstable") cmd_update "$2" ;;
+    "2 build "?*) cmd_build "$2" ;;
+    "2 push stable"|"2 push unstable") cmd_push "$2" ;;
+    *) die "usage: $0 nixpkgs-update | update|push stable|unstable | build CHECK" ;;
 esac
