@@ -76,45 +76,41 @@ cmd_nixpkgs_update() {
     echo "NIX_CI_NIXPKGS_UPDATED=1" > "$env"
 }
 
-# Number of consecutive unsuccessful runs of the $1 chain. A run counts
-# as unsuccessful from its update job until its push job succeeds.
-get_failures() { cat "$STATE_DIR/$1-failures" 2>/dev/null || echo 0; }
-set_failures() { mkdir -p "$STATE_DIR"; echo "$2" > "$STATE_DIR/$1-failures"; }
+# Number of consecutive unsuccessful runs of the unstable chain (the
+# only one that is retried). A run counts as unsuccessful from its
+# update job until its push job succeeds.
+get_failures() { cat "$STATE_DIR/unstable-failures" 2>/dev/null || echo 0; }
+set_failures() { mkdir -p "$STATE_DIR"; echo "$1" > "$STATE_DIR/unstable-failures"; }
 
-# Decide whether to run the unstable chain; set $failures to the
-# value to store if it runs
+# Decide whether to run the unstable chain (old commit of
+# origin/unstable in $1); if so, count this run as failed until
+# cmd_push succeeds
 should_run_unstable() {
     local old=$1 prev
-    prev=$(get_failures unstable)
+    prev=$(get_failures)
     if [[ ${NIX_CI_NIXPKGS_UPDATED:-} == 1 ]]; then
-        echo "nixpkgs updated"
+        echo "nixpkgs updated"; prev=0
     elif [[ -z $old ]] || ! git merge-base --is-ancestor HEAD "$old"; then
-        echo "main changed"
+        echo "main changed"; prev=0
     elif (( prev >= 1 && prev <= MAX_RETRIES )); then
         echo "previous $prev run(s) failed - retrying"
-        failures=$((prev + 1))
-        return 0
     else
         echo "nixpkgs and main unchanged, $prev previous failure(s) - skipping unstable"
         return 1
     fi
-    failures=1
+    set_failures $((prev + 1))
 }
 
 cmd_update() {
-    local branch=$1 inputs old failures=
+    local branch=$1 inputs old
     mkdir -p "$UPDATE_ARTIFACTS"
     # Build exactly what is committed (opal snapshots include dirty changes)
     git reset --quiet --hard HEAD
     old=$(fetch_branch "$branch")
 
-    if [[ $branch == unstable ]]; then
-        if ! should_run_unstable "$old"; then
-            echo "NIX_CI_UPDATED=0" > "$UPDATE_ARTIFACTS/ci.env"
-            return
-        fi
-        # Count this run as failed until cmd_push succeeds
-        set_failures unstable "$failures"
+    if [[ $branch == unstable ]] && ! should_run_unstable "$old"; then
+        echo "NIX_CI_UPDATED=0" > "$UPDATE_ARTIFACTS/ci.env"
+        return
     fi
 
     inputs=()  # all inputs
@@ -129,7 +125,7 @@ cmd_update() {
     if [[ -n $old && $(git rev-parse "$old^{tree}") == "$new" ]]; then
         echo "origin/$branch is up to date - nothing to do"
         updated=0
-        [[ $branch != unstable ]] || set_failures unstable 0
+        [[ $branch != unstable ]] || set_failures 0
     fi
 
     cp flake.lock "$UPDATE_ARTIFACTS/flake.lock"
@@ -212,7 +208,7 @@ cmd_push() {
     commit=$(git rev-parse HEAD)
 
     git push origin "$commit:refs/heads/$branch"
-    [[ $branch != unstable ]] || set_failures unstable 0
+    [[ $branch != unstable ]] || set_failures 0
     record_pushed "$branch" "$commit"
     notify_success_diff "$branch" "$subject"
 }
