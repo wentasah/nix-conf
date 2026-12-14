@@ -239,8 +239,8 @@ matrix_send() {
         echo "warning: Matrix notification failed" >&2
 }
 
-# Indent text in file $1 to make it a markdown code block
-md_code() { sed 's/^/    /' "$1"; }
+# Indent text on stdin to make it a markdown code block
+md_code() { sed 's/^/    /'; }
 
 # Send diffs of NOTIFY_CHECKS (artifacts of the build jobs) to Matrix
 notify_success_diff() {
@@ -248,7 +248,7 @@ notify_success_diff() {
     for name in "${NOTIFY_CHECKS[@]}"; do
         f=$BUILD_ARTIFACTS/$name.diff
         [[ -s $f ]] || continue
-        msg+=$'\n\n'"$name:"$'\n\n'"$(md_code "$f")"
+        msg+=$'\n\n'"$name:"$'\n\n'"$(md_code < "$f")"
         files+=("$f")
     done
     [[ -n $msg ]] || return 0
@@ -260,14 +260,12 @@ notify_success_diff() {
 notify_build_failure() {
     local name=$1 log=$2 errors
     [[ " ${NOTIFY_CHECKS[*]} " == *" $name "* ]] || return 0
-    errors=$(mktemp)
     # From the first error to the end (nix prints the failed builder's
     # last log lines after the error), at most 50 lines
-    sed -n '/^error:/,$p' "$log" | tail -n 50 > "$errors"
-    [[ -s $errors ]] || tail -n 20 "$log" > "$errors"
+    errors=$(sed -n '/^error:/,$p' "$log" | tail -n 50)
+    [[ -n $errors ]] || errors=$(tail -n 20 "$log")
     matrix_send "nix-conf CI: build of $name failed ($(git log -1 --format=%s HEAD))" \
-                $'\n\n'"$(md_code "$errors")" "$log"
-    rm -f "$errors"
+                $'\n\n'"$(md_code <<< "$errors")" "$log"
 }
 
 case "$# $*" in
