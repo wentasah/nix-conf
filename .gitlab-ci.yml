@@ -78,10 +78,11 @@ bld-st:
     matrix:
       - CHECK:
           - foxglove-src
+          - homeassistant
           - lucka-ntb
           - mikysak
           - resox
-          - homeassistant
+          - tvbox
 
 push-stable:
   extends: .push
@@ -105,7 +106,6 @@ bld-un:
       - CHECK:
           - ritchie
           - steelpick
-          - tvbox
 
 push-unstable:
   extends: .push
