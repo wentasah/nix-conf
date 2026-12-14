@@ -19,7 +19,7 @@
 #   nix-ci nixpkgs-update
 #   nix-ci update stable|unstable   # writes ci-update/{flake.lock,ci.env}
 #   nix-ci build CHECK              # e.g. steelpick (from checks.<system>.steelpick)
-#                                   # writes ci-build/CHECK.{out,diff} (diff vs. previous run)
+#                                   # writes ci-build/CHECK.{out,diff} (diff vs. the result last pushed)
 #   nix-ci push stable|unstable
 
 set -euo pipefail
@@ -147,7 +147,8 @@ cmd_update() {
     fi
 
     cp flake.lock "$UPDATE_ARTIFACTS/flake.lock"
-    echo "NIX_CI_UPDATED=$updated" > "$UPDATE_ARTIFACTS/ci.env"
+    # NIX_CI_BRANCH: for diff_and_root in the build jobs
+    printf 'NIX_CI_UPDATED=%s\nNIX_CI_BRANCH=%s\n' "$updated" "$branch" > "$UPDATE_ARTIFACTS/ci.env"
 }
 
 use_updated_lock() {
@@ -185,14 +186,18 @@ cmd_build() {
     fi
 }
 
-# Show `dix diff` between the result of the previous run (GC root
-# $NIX_CI_GCROOTS/$1) and $2, then make $2 the new GC root
+# Show `dix diff` between the result last pushed to $NIX_CI_BRANCH
+# ($NIX_CI_GCROOTS/BRANCH/$1, see record_pushed) and $2, then make $2
+# the GC root $NIX_CI_GCROOTS/$1 (protects it from GC until it is
+# pushed). Diffing against the previous build instead would make the
+# notified diffs miss builds whose chain was not pushed.
 diff_and_root() {
     local name=$1 out=$2 root=$NIX_CI_GCROOTS/$1
-    if [[ -L $root ]]; then
-        dix --color=never diff "$(readlink "$root")" "$out" | tee "$BUILD_ARTIFACTS/$name.diff"
+    local pushed=$NIX_CI_GCROOTS/${NIX_CI_BRANCH:?}/$1
+    if [[ -L $pushed ]]; then
+        dix --color=never diff "$(readlink "$pushed")" "$out" | tee "$BUILD_ARTIFACTS/$name.diff"
     else
-        echo "No previous result of $name - no diff"
+        echo "No result of $name pushed to $NIX_CI_BRANCH - no diff"
     fi
     ln -sfn "$out" "$root"
 }
