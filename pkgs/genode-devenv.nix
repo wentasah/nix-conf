@@ -16,6 +16,12 @@ mkShell {
 
     SDL2
     pkg-config
+
+    tcl
+    gptfdisk
+    mtools
+    e2fsprogs
+    e2tools
   ];
   CROSS_DEV_PREFIX = "genode-x86-";
   HOST_INC_DIR = "${glibc.dev}/include ${linuxHeaders}/include ${SDL2.dev}/include";
