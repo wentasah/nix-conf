@@ -29,7 +29,7 @@ in
     aspellDicts.cs
     aspellDicts.en
     atop
-    attic-client
+    celler
     babeltrace2
     bash-language-server
     bat
