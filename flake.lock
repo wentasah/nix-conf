@@ -771,11 +771,11 @@
     },
     "nixpkgs_2": {
       "locked": {
-        "lastModified": 1796840808,
-        "narHash": "sha256-Pb+1DoaUQvgQF8po4QDlhJH1qyjK7HI1qBcyxr74lzM=",
+        "lastModified": 1796840494,
+        "narHash": "sha256-I+9ljTZxpuW2ETGLugENzluUWvDyGyIVdNH9NqXo9vc=",
         "owner": "wentasah",
         "repo": "nixpkgs",
-        "rev": "4e41364fe35ab96d338727f790ec0452e89d3a2c",
+        "rev": "dd4e61032ec31babc0fc73c9060bb6081e1d60e7",
         "type": "github"
       },
       "original": {
