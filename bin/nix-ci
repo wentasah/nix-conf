@@ -40,13 +40,6 @@ export GIT_COMMITTER_NAME=nix-conf GIT_COMMITTER_EMAIL=nix-conf@localhost
 
 die() { echo "error: $*" >&2; exit 1; }
 
-assert_valid_branch() {
-    case "$1" in
-        stable|unstable) ;;
-        *) die "unknown branch '$1'" ;;
-    esac
-}
-
 # Fetch origin/$1 if it exists; print its commit (empty if it doesn't)
 fetch_branch() {
     if git fetch --quiet origin "+refs/heads/$1:refs/remotes/origin/$1" 2>/dev/null; then
@@ -109,9 +102,7 @@ should_run_unstable() {
 }
 
 cmd_update() {
-    (( $# == 1 )) || die "usage: $0 update stable|unstable"
     local branch=$1 inputs old failures=
-    assert_valid_branch "$branch"
     mkdir -p "$UPDATE_ARTIFACTS"
     # Build exactly what is committed (opal snapshots include dirty changes)
     git reset --quiet --hard HEAD
@@ -157,7 +148,6 @@ use_updated_lock() {
 }
 
 cmd_build() {
-    (( $# == 1 )) || die "usage: $0 build CHECK"
     local name=$1 attr out
     if [[ ${NIX_CI_UPDATED:-} != 1 ]]; then
         echo "Nothing updated - skipping build of $name"
@@ -203,9 +193,7 @@ diff_and_root() {
 }
 
 cmd_push() {
-    (( $# == 1 )) || die "usage: $0 push stable|unstable"
     local branch=$1 old commit
-    assert_valid_branch "$branch"
     if [[ ${NIX_CI_UPDATED:-} != 1 ]]; then
         echo "Nothing updated - not pushing $branch"
         return
@@ -292,11 +280,10 @@ notify_build_failure() {
     rm -f "$errors"
 }
 
-case "${1:-}" in
-    nixpkgs-update) cmd_nixpkgs_update ;;
-    update) cmd_update "${@:2}" ;;
-    build)  cmd_build "${@:2}" ;;
-    push)   cmd_push "${@:2}" ;;
-    "") die "usage: $0 nixpkgs-update | update|build|push ARG" ;;
-    *)  die "unknown command '$1'" ;;
+case "$# $*" in
+    "1 nixpkgs-update") cmd_nixpkgs_update ;;
+    "2 update stable"|"2 update unstable") cmd_update "$2" ;;
+    "2 build "?*) cmd_build "$2" ;;
+    "2 push stable"|"2 push unstable") cmd_push "$2" ;;
+    *) die "usage: $0 nixpkgs-update | update|push stable|unstable | build CHECK" ;;
 esac
