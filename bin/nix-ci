@@ -114,7 +114,7 @@ cmd_update() {
     fi
 
     inputs=()  # all inputs
-    [[ $branch == unstable ]] || inputs=("${STABLE_INPUTS[@]}")
+    [[ $branch == stable ]] && inputs=("${STABLE_INPUTS[@]}")
     nix flake update "${inputs[@]}"
 
     # Something to do only if the result differs from what is already
@@ -125,7 +125,7 @@ cmd_update() {
     if [[ -n $old && $(git rev-parse "$old^{tree}") == "$new" ]]; then
         echo "origin/$branch is up to date - nothing to do"
         updated=0
-        [[ $branch != unstable ]] || set_failures 0
+        [[ $branch == unstable ]] && set_failures 0
     fi
 
     cp flake.lock "$UPDATE_ARTIFACTS/flake.lock"
@@ -161,7 +161,7 @@ cmd_build() {
         die "build of $name failed"
     fi
     out=$(cat "$BUILD_ARTIFACTS/$name.out")  # also for record_pushed
-    [[ -z ${CELLER_CACHE:-} ]] || celler push "$CELLER_CACHE" $out
+    [[ -n ${CELLER_CACHE:-} ]] && celler push "$CELLER_CACHE" $out
     [[ -z ${NIX_CI_GCROOTS:-} ]] || diff_and_root "$name" "$out"
 }
 
@@ -203,7 +203,7 @@ cmd_push() {
     commit=$(git rev-parse HEAD)
 
     git push origin "$commit:refs/heads/$branch"
-    [[ $branch != unstable ]] || set_failures 0
+    [[ $branch == unstable ]] && set_failures 0
     record_pushed "$branch" "$commit"
     notify_success_diff "$branch" "$subject"
 }
@@ -258,7 +258,7 @@ notify_build_failure() {
     # From the first error to the end (nix prints the failed builder's
     # last log lines after the error), at most 50 lines
     errors=$(sed -n '/^error:/,$p' "$log" | tail -n 50)
-    [[ -n $errors ]] || errors=$(tail -n 20 "$log")
+    [[ -z $errors ]] && errors=$(tail -n 20 "$log")
     matrix_send "nix-conf CI: build of $name failed ($(git log -1 --format=%s HEAD))" \
                 $'\n\n'"$(md_code <<< "$errors")" "$log"
 }
