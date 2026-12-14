@@ -62,7 +62,7 @@ cmd_nixpkgs_update() {
     echo "NIX_CI_NIXPKGS_UPDATED=0" > "$env"
     cd "$NIXPKGS_DIR"
     git diff-index --quiet HEAD -- || die "$NIXPKGS_DIR is dirty"
-    git fetch --quiet origin nixos-unstable
+    git fetch origin nixos-unstable
     git fetch --quiet wentasah
     git update-ref refs/heads/nixos-unstable origin/nixos-unstable
     "$nix_conf" merge
