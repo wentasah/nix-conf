@@ -6,6 +6,7 @@
 
     bootvine = { url = "git+https://codeberg.org/wvhulle/bootvine"; inputs.nixpkgs.follows = "nixpkgs"; };
     carla-simulator = { url = "github:CTU-IIG/carla-simulator.nix"; inputs.nixpkgs.follows = "nixpkgs-stable"; };
+    celler = { url = "github:celler-cache/celler"; inputs.nixpkgs.follows = "nixpkgs"; };
     comin = { url = "github:nlewo/comin"; inputs.nixpkgs.follows = "nixpkgs"; };
     direnv-instant = { url = "github:Mic92/direnv-instant"; inputs.nixpkgs.follows = "nixpkgs"; };
     disko.inputs.nixpkgs.follows = "nixpkgs";
@@ -62,6 +63,7 @@
 
       common-overlays = system: [
         emacs-overlay.overlay
+        inputs.celler.overlays.default
         novaboot.overlays.default
         shdw.overlays.default
         sterm.overlay
