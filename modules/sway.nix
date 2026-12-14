@@ -22,8 +22,16 @@ in
       include config.local
     '';
     extraSessionCommands = ''
-      . /etc/set-environment || echo >&2 "Ignoring ^^^"
-      . "${config.home.profileDirectory}/etc/profile.d/hm-session-vars.sh"  || echo >&2 "Ignoring ^^^"
+      # Set up the standard environment in case the display manager
+      # did not source /etc/profile and ~/.profile. Respect the
+      # "already sourced" guards so that HM values are not overridden
+      # by system ones. If set-environment has to be sourced here, HM
+      # vars must be (re)sourced after it.
+      if [ -z "''${__NIXOS_SET_ENVIRONMENT_DONE-}" ]; then
+        . /etc/set-environment || echo >&2 "Ignoring ^^^"
+        unset __HM_SESS_VARS_SOURCED
+      fi
+      . "${config.home.profileDirectory}/etc/profile.d/hm-session-vars.sh" || echo >&2 "Ignoring ^^^"
       # We want out services to have the same PATH as our session
       systemctl --user set-environment PATH=$PATH  || echo >&2 "Ignoring ^^^"
       # Fix some JAVA apps

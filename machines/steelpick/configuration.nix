@@ -134,7 +134,7 @@ in
 
   fonts.enableGhostscriptFonts = true;
 
-  # environment.variables.EDITOR = "vim"; # overrides HM values - why?
+  environment.variables.EDITOR = "vim";
 
   documentation = {
     dev.enable = true;
