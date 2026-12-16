@@ -9,11 +9,11 @@
 }:
 stdenv.mkDerivation rec {
   pname = "foxglove-studio";
-  version = "3.7.0";
+  version = "3.8.0";
 
   src = fetchurl {
     url = "https://get.foxglove.dev/desktop/v${version}/foxglove-studio-${version}-linux-amd64.deb";
-    hash = "sha256-g/J7LD5PkRk1KT/AVz+weExL0zimFrk5EEbRg+JU0r4=";
+    hash = "sha256-ZZ7Q+5zCT95MqJL2l9OTRUfx0GXDOULPPHokeISBVPU=";
   };
 
   nativeBuildInputs = [ dpkg makeWrapper ];
