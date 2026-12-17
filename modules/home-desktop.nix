@@ -42,6 +42,31 @@
         # date = "2026-03-19T08:59:49Z";
       };
     });
+    # Opens msteams: links (e.g. "Open in Teams app") in a Chromium app window.
+    teams-chromium = writeShellApplication {
+      name = "teams-chromium";
+      text = ''
+        # msteams:/l/meetup-join/... -> https://teams.microsoft.com/l/meetup-join/...
+        url=''${1:-}
+        path=''${url#msteams:}
+        case "$path" in
+          //*) path=''${path#//}; path=/''${path#*/} ;; # msteams://host/path
+        esac
+        exec ${lib.getExe chromium} --app="https://teams.microsoft.com$path"
+      '';
+    };
+    msteams = makeDesktopItem {
+      name = "teams-chromium";
+      exec = "${lib.getExe teams-chromium} %u";
+      icon = "teams-for-linux";
+      desktopName = "Microsoft Teams (Chromium App)";
+      categories = [
+        "Network"
+        "InstantMessaging"
+        "Chat"
+      ];
+      mimeTypes = [ "x-scheme-handler/msteams" ];
+    };
   in [
     appimage-run
     arandr
@@ -84,6 +109,7 @@
     libtracefs.devman
     meld
     mission-center
+    msteams
     musescore
     okteta
     opencode-desktop
