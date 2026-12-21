@@ -163,7 +163,8 @@ cmd_build() {
     fi
     out=$(cat "artifacts-build/$name.out")  # also for record_pushed
     [[ -n ${CELLER_CACHE:-} ]] && celler push "$CELLER_CACHE" $out
-    [[ -z ${NIX_CI_GCROOTS:-} ]] || diff_and_root "$name" "$out"
+    [[ -n ${NIX_CI_GCROOTS:-} ]] && diff_and_root "$name" "$out"
+    return 0
 }
 
 # Show `dix diff` between the result last pushed to $NIX_CI_BRANCH
