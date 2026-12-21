@@ -100,7 +100,7 @@ in
       libev # to have the man page ready
       libnotify # for notify-send (for mailsync)
       libsecret
-      lsof # TODO: git-annex assistant should depend on this
+      lsof
       man-pages
       markdownlint-cli
       mytexlive
