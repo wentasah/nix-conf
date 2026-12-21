@@ -345,8 +345,8 @@ def copy(host):
         if res.returncode == 0:
             out, commit = res.stdout.split()
             break
-        else:
-            warn(f"No CI build of {host} found on {CI_HOST}")
+    else:
+        warn(f"No CI build of {host} found on {CI_HOST}")
         sys.exit(1)
     print(f"CI build of {host} from {branch} branch ({commit}): {out}")
 
