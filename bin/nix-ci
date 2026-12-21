@@ -127,7 +127,10 @@ cmd_update() {
 
     cp flake.lock artifacts-update/flake.lock
     # NIX_CI_BRANCH: for diff_and_root in the build jobs
-    printf 'NIX_CI_UPDATED=%s\nNIX_CI_BRANCH=%s\n' "$updated" "$branch" > artifacts-update/ci.env
+    cat > artifacts-update/ci.env <<EOF
+NIX_CI_UPDATED=$updated
+NIX_CI_BRANCH=$branch
+EOF
 }
 
 # Exit successfully unless the update job of this chain updated something
