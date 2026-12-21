@@ -121,8 +121,8 @@ in
       python3Packages.notebook
       qemu
       radare2
-      radicle-desktop
-      radicle-node
+      # radicle-desktop # <2026-12-18 Fri> commented to avoid long build times due to not being in the binary cache
+      # radicle-node
       saleae-logic-2
       #slack
       ssh-to-age

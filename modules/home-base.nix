@@ -6,6 +6,7 @@ let
     requests urllib3 # for filesender.py
     matplotlib tkinter
     flake8 flake8-bugbear isort
+    notmuch2
   ]);
   globalPerlPackages = (pp: with pp; [
     PerlLanguageServer

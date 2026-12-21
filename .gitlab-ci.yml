@@ -27,15 +27,26 @@ default:
 variables:
   CELLER_CACHE: wsh  # leave empty to not push build results to celler
 
+# Update my nixpkgs fork (works in ~/nix/nixpkgs on the CI host)
+nixpkgs-update:
+  stage: nixpkgs
+  script:
+    - bin/nix-ci nixpkgs-update
+  artifacts:
+    paths:
+      - artifacts-nixpkgs/
+    reports:
+      dotenv: artifacts-nixpkgs/ci.env  # NIX_CI_NIXPKGS_UPDATED for update-unstable
+
 .update:
   stage: update
   script:
     - bin/nix-ci update "$BRANCH"
   artifacts:
     paths:
-      - ci-update/
+      - artifacts-update/
     reports:
-      dotenv: ci-update/ci.env
+      dotenv: artifacts-update/ci.env
 
 # The CHECK lists in build-stable and build-unstable together should
 # cover `checks` in flake.nix.
@@ -45,23 +56,12 @@ variables:
     - bin/nix-ci build "$CHECK"
   artifacts:
     paths:
-      - ci-build/  # CHECK.out, CHECK.diff (merged from all build jobs for push)
+      - artifacts-build/  # CHECK.out, CHECK.diff (merged from all build jobs for push)
 
 .push:
   stage: push
   script:
     - bin/nix-ci push "$BRANCH"
-
-# Update my nixpkgs fork (works in ~/nix/nixpkgs on the CI host)
-nixpkgs-update:
-  stage: nixpkgs
-  script:
-    - bin/nix-ci nixpkgs-update
-  artifacts:
-    paths:
-      - ci-nixpkgs/
-    reports:
-      dotenv: ci-nixpkgs/ci.env  # NIX_CI_NIXPKGS_UPDATED for update-unstable
 
 # Stable chain
 
