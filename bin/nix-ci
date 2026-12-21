@@ -32,7 +32,7 @@ NOTIFY_CHECKS = ["steelpick"]  # send diffs (after push) and build failures of t
 MAX_RETRIES = 2  # rerun unstable chain after up to this many consecutive failures
 # Persistent across runs (HOME of the jobs is persistent, see .opal/bootstrap.sh)
 FAILURES = Path(E.get("XDG_STATE_HOME") or Path.home() / ".local/state", "nix-ci/unstable-failures")
-GCROOTS = E.get("NIX_CI_GCROOTS")
+GCROOTS = E.get("NIX_CI_GCROOTS") or sys.exit("error: NIX_CI_GCROOTS not set")  # see .opal/bootstrap.sh
 
 for k in "AUTHOR", "COMMITTER": E[f"GIT_{k}_NAME"], E[f"GIT_{k}_EMAIL"] = "nix-conf", "nix-conf@localhost"
 sys.stdout.reconfigure(line_buffering=True)
@@ -139,10 +139,10 @@ def use_updated_lock():
 # Send header + markdown body to Matrix. If it is too large
 # (M_TOO_LARGE), send files instead, or at least the header.
 def matrix_send(header, body, files):
-    m = lambda *a: run("matrix-commander-rs", *a, check=False)
-    (m("--markdown", "-m", header + body)
-     or files and m("-m", f"{header} (details attached)", "--file", *files)
-     or m("-m", f"{header} (details omitted - probably too long)")
+    mcrs = lambda *a: run("matrix-commander-rs", *a, check=False)
+    (mcrs("--markdown", "-m", header + body)
+     or files and mcrs("-m", f"{header} (details attached)", "--file", *files)
+     or mcrs("-m", f"{header} (details omitted - probably too long)")
      or print("warning: Matrix notification failed", file=sys.stderr))
 
 # Indent text to make it a markdown code block
@@ -198,13 +198,12 @@ def cmd_build(name):
         die(f"build of {name} failed")
     result = res.read_text().strip()  # also for record_pushed
     if E.get("CELLER_CACHE"): run("celler", "push", E["CELLER_CACHE"], *result.split())
-    if GCROOTS: diff_and_root(name, result)
+    diff_and_root(name, result)
 
 # Record what was pushed to branch: GC roots of the build results
 # (artifacts-build/*.out) in $NIX_CI_GCROOTS/BRANCH/CHECK and the
 # pushed commit in $NIX_CI_GCROOTS/BRANCH/commit. Used by `nix-conf copy`.
 def record_pushed(branch, commit):
-    if not GCROOTS: return
     Path(GCROOTS, branch).mkdir(parents=True, exist_ok=True)
     for f in Path("artifacts-build").glob("*.out"):
         ln(f.read_text().strip(), Path(GCROOTS, branch, f.stem))
