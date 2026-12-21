@@ -22,6 +22,9 @@
 #                                   # writes artifacts-build/CHECK.{out,diff} (diff vs. the result last pushed)
 #   nix-ci push stable|unstable
 
+# Allow shell-like `cond or die(...)`
+# pyright: reportUnusedExpression=false
+
 import json, os, shlex, shutil, subprocess, sys
 from pathlib import Path
 
