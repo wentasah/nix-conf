@@ -64,12 +64,12 @@ cmd_nixpkgs_update() {
         echo "wentasah/ci is up to date"
         return
     fi
-    git push --force wentasah HEAD:ci
     local old_commit new_commit
     old_commit=$(git rev-parse history)
     new_commit=$(git commit-tree -p "$old_commit" -p HEAD "HEAD^{tree}" -m "update history branch")
     git update-ref refs/heads/history "$new_commit" "$old_commit"
-    git push wentasah history
+    # Force-push only ci (+); history must fast-forward
+    git push --atomic wentasah +HEAD:ci history
     echo "NIX_CI_NIXPKGS_UPDATED=1" > "$env"
 }
 
