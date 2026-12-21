@@ -127,7 +127,10 @@ cmd_update() {
 
     cp flake.lock artifacts-update/flake.lock
     # NIX_CI_BRANCH: for diff_and_root in the build jobs
-    printf 'NIX_CI_UPDATED=%s\nNIX_CI_BRANCH=%s\n' "$updated" "$branch" > artifacts-update/ci.env
+    cat > artifacts-update/ci.env <<EOF
+NIX_CI_UPDATED=$updated
+NIX_CI_BRANCH=$branch
+EOF
 }
 
 # Exit successfully unless the update job of this chain updated something
@@ -139,6 +142,48 @@ exit_unless_updated() {
 use_updated_lock() {
     [[ -f artifacts-update/flake.lock ]] || die "artifacts-update/flake.lock missing (artifact of the update job)"
     cp --remove-destination artifacts-update/flake.lock flake.lock
+}
+
+# Send message $1 (header) + $2 (markdown body) to Matrix. If it is too
+# large (M_TOO_LARGE), send files $3... instead, or at least the header.
+matrix_send() {
+    local header=$1 body=$2; shift 2
+    matrix-commander-rs --markdown -m "$header$body" ||
+        { [[ $# -gt 0 ]] && matrix-commander-rs -m "$header (details attached)" --file "$@"; } ||
+        matrix-commander-rs -m "$header (details omitted - probably too long)" ||
+        echo "warning: Matrix notification failed" >&2
+}
+
+# Indent text on stdin to make it a markdown code block
+md_code() { sed 's/^/    /'; }
+
+# Send failure of build of $1 (if in NOTIFY_CHECKS) with the errors
+# from log $2 to Matrix
+notify_build_failure() {
+    local name=$1 log=$2 errors
+    [[ " ${NOTIFY_CHECKS[*]} " == *" $name "* ]] || return 0
+    # From the first error to the end (nix prints the failed builder's
+    # last log lines after the error), at most 50 lines
+    errors=$(sed -n '/^error:/,$p' "$log" | tail -n 50)
+    [[ -z $errors ]] && errors=$(tail -n 20 "$log")
+    matrix_send "nix-conf CI: build of $name failed ($(git log -1 --format=%s HEAD))" \
+                $'\n\n'"$(md_code <<< "$errors")" "$log"
+}
+
+# Show `dix diff` between the result last pushed to $NIX_CI_BRANCH
+# ($NIX_CI_GCROOTS/BRANCH/$1, see record_pushed) and $2, then make $2
+# the GC root $NIX_CI_GCROOTS/$1 (protects it from GC until it is
+# pushed). Diffing against the previous build instead would make the
+# notified diffs miss builds whose chain was not pushed.
+diff_and_root() {
+    local name=$1 out=$2 root=$NIX_CI_GCROOTS/$1
+    local pushed=$NIX_CI_GCROOTS/${NIX_CI_BRANCH:?}/$1
+    if [[ -L $pushed ]]; then
+        dix --color=never diff "$(readlink "$pushed")" "$out" | tee "artifacts-build/$name.diff"
+    else
+        echo "No result of $name pushed to $NIX_CI_BRANCH - no diff"
+    fi
+    ln -sfn "$out" "$root"
 }
 
 cmd_build() {
@@ -160,23 +205,37 @@ cmd_build() {
     fi
     out=$(cat "artifacts-build/$name.out")  # also for record_pushed
     [[ -n ${CELLER_CACHE:-} ]] && celler push "$CELLER_CACHE" $out
-    [[ -z ${NIX_CI_GCROOTS:-} ]] || diff_and_root "$name" "$out"
+    [[ -n ${NIX_CI_GCROOTS:-} ]] && diff_and_root "$name" "$out"
+    return 0
 }
 
-# Show `dix diff` between the result last pushed to $NIX_CI_BRANCH
-# ($NIX_CI_GCROOTS/BRANCH/$1, see record_pushed) and $2, then make $2
-# the GC root $NIX_CI_GCROOTS/$1 (protects it from GC until it is
-# pushed). Diffing against the previous build instead would make the
-# notified diffs miss builds whose chain was not pushed.
-diff_and_root() {
-    local name=$1 out=$2 root=$NIX_CI_GCROOTS/$1
-    local pushed=$NIX_CI_GCROOTS/${NIX_CI_BRANCH:?}/$1
-    if [[ -L $pushed ]]; then
-        dix --color=never diff "$(readlink "$pushed")" "$out" | tee "artifacts-build/$name.diff"
-    else
-        echo "No result of $name pushed to $NIX_CI_BRANCH - no diff"
-    fi
-    ln -sfn "$out" "$root"
+# Record what was pushed to $1: GC roots of the build results
+# (artifacts-build/*.out) in $NIX_CI_GCROOTS/$1/CHECK and the pushed
+# commit in $NIX_CI_GCROOTS/$1/commit. Used by `nix-conf copy`.
+record_pushed() {
+    local branch=$1 commit=$2 dir f name
+    [[ -n ${NIX_CI_GCROOTS:-} ]] || return 0
+    dir=$NIX_CI_GCROOTS/$branch
+    mkdir -p "$dir"
+    for f in artifacts-build/*.out; do
+        [[ -f $f ]] || continue
+        name=$(basename "$f" .out)
+        ln -sfn "$(cat "$f")" "$dir/$name"
+    done
+    echo "$commit" > "$dir/commit"
+}
+
+# Send diffs of NOTIFY_CHECKS (artifacts of the build jobs) to Matrix
+notify_success_diff() {
+    local branch=$1 subject=$2 name f msg="" files=()
+    for name in "${NOTIFY_CHECKS[@]}"; do
+        f=artifacts-build/$name.diff
+        [[ -s $f ]] || continue
+        msg+=$'\n\n'"$name:"$'\n\n'"$(md_code < "$f")"
+        files+=("$f")
+    done
+    [[ -n $msg ]] || return 0
+    matrix_send "nix-conf CI update of $branch completed ($subject)" "$msg" "${files[@]}"
 }
 
 cmd_push() {
@@ -204,61 +263,6 @@ cmd_push() {
     [[ $branch == unstable ]] && set_failures 0
     record_pushed "$branch" "$commit"
     notify_success_diff "$branch" "$subject"
-}
-
-# Record what was pushed to $1: GC roots of the build results
-# (artifacts-build/*.out) in $NIX_CI_GCROOTS/$1/CHECK and the pushed
-# commit in $NIX_CI_GCROOTS/$1/commit. Used by `nix-conf copy`.
-record_pushed() {
-    local branch=$1 commit=$2 dir f name
-    [[ -n ${NIX_CI_GCROOTS:-} ]] || return 0
-    dir=$NIX_CI_GCROOTS/$branch
-    mkdir -p "$dir"
-    for f in artifacts-build/*.out; do
-        [[ -f $f ]] || continue
-        name=$(basename "$f" .out)
-        ln -sfn "$(cat "$f")" "$dir/$name"
-    done
-    echo "$commit" > "$dir/commit"
-}
-
-# Send message $1 (header) + $2 (markdown body) to Matrix. If it is too
-# large (M_TOO_LARGE), send files $3... instead, or at least the header.
-matrix_send() {
-    local header=$1 body=$2; shift 2
-    matrix-commander-rs --markdown -m "$header$body" ||
-        { [[ $# -gt 0 ]] && matrix-commander-rs -m "$header (details attached)" --file "$@"; } ||
-        matrix-commander-rs -m "$header (details omitted - probably too long)" ||
-        echo "warning: Matrix notification failed" >&2
-}
-
-# Indent text on stdin to make it a markdown code block
-md_code() { sed 's/^/    /'; }
-
-# Send diffs of NOTIFY_CHECKS (artifacts of the build jobs) to Matrix
-notify_success_diff() {
-    local branch=$1 subject=$2 name f msg="" files=()
-    for name in "${NOTIFY_CHECKS[@]}"; do
-        f=artifacts-build/$name.diff
-        [[ -s $f ]] || continue
-        msg+=$'\n\n'"$name:"$'\n\n'"$(md_code < "$f")"
-        files+=("$f")
-    done
-    [[ -n $msg ]] || return 0
-    matrix_send "nix-conf CI update of $branch completed ($subject)" "$msg" "${files[@]}"
-}
-
-# Send failure of build of $1 (if in NOTIFY_CHECKS) with the errors
-# from log $2 to Matrix
-notify_build_failure() {
-    local name=$1 log=$2 errors
-    [[ " ${NOTIFY_CHECKS[*]} " == *" $name "* ]] || return 0
-    # From the first error to the end (nix prints the failed builder's
-    # last log lines after the error), at most 50 lines
-    errors=$(sed -n '/^error:/,$p' "$log" | tail -n 50)
-    [[ -z $errors ]] && errors=$(tail -n 20 "$log")
-    matrix_send "nix-conf CI: build of $name failed ($(git log -1 --format=%s HEAD))" \
-                $'\n\n'"$(md_code <<< "$errors")" "$log"
 }
 
 case "$# $*" in

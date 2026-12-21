@@ -20,7 +20,6 @@
     home-manager-stable = { url = "github:nix-community/home-manager/release-26.11"; inputs.nixpkgs.follows = "nixpkgs-stable"; };
     iets = { url = "github:numtide/iets"; inputs.nixpkgs.follows = "nixpkgs"; };
     jail-nix.url = "sourcehut:~alexdavid/jail.nix";
-    nix-autobahn = { url = "github:Lassulus/nix-autobahn"; inputs.nixpkgs.follows = "nixpkgs"; };
     nix-index-database = { url = "github:Mic92/nix-index-database"; inputs.nixpkgs.follows = "nixpkgs"; };
     #nix-xilinx = { url = "gitlab:doronbehar/nix-xilinx"; inputs.nixpkgs.follows = "nixpkgs"; };
     nixos-hardware = { url = "github:NixOS/nixos-hardware"; inputs.nixpkgs.follows = "nixpkgs"; };
@@ -45,7 +44,6 @@
     , notify-while-running
     , emacs-overlay
     , novaboot
-    , nix-autobahn
     , shdw
     , ...
     } @ inputs:
@@ -70,7 +68,6 @@
         inputs.findrepo.overlays.default
         (final: prev: {
           notify-while-running = import notify-while-running { pkgs = final; };
-          inherit (nix-autobahn.packages.${system}) nix-autobahn;
           flamenco = final.callPackage ./pkgs/flamenco {};
           foxglove-studio = final.callPackage ./pkgs/foxglove-studio { };
           htpasswd = final.callPackage ./pkgs/htpasswd.nix { };
