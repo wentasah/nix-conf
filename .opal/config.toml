@@ -12,63 +12,26 @@ map_host_user = true  # run as the host user (needed for ~/nix/nixpkgs and the N
 command = ".opal/bootstrap.sh"
 env_file = "bootstrap.env"
 
-[[bootstrap.mounts]]
-host = "/nix"
-container = "/nix"
-read_only = true  # store is read-only anyway; the daemon socket still works
+mounts = [
+  # The store is read-only anyway; the daemon socket still works
+  { host = "/nix",              container = "/nix",                                        read_only = true  },
+  { host = "/etc/nix",          container = "/etc/nix",                                    read_only = true  },
+  # Make the host user known in the container (needed by ssh)
+  { host = "/etc/passwd",       container = "/etc/passwd",                                 read_only = true  },
+  { host = "/etc/group",        container = "/etc/group",                                  read_only = true  },
+  # HOME of the jobs: a directory owned by the host user, created by bootstrap.sh (otherwise docker would create /opal/home as root)
+  { host = "home",              container = "/opal/home",                                  read_only = false },
 
-[[bootstrap.mounts]]
-host = "/etc/nix"
-container = "/etc/nix"
-read_only = true
+  # The following are symlinks created by bootstrap.sh, mounted over
+  # directories in the above HOME
 
-# Make the host user known in the container (needed by ssh)
-[[bootstrap.mounts]]
-host = "/etc/passwd"
-container = "/etc/passwd"
-read_only = true
-
-[[bootstrap.mounts]]
-host = "/etc/group"
-container = "/etc/group"
-read_only = true
-
-# HOME of the jobs: a directory owned by the host user, created by
-# bootstrap.sh (otherwise docker would create /opal/home as root)
-[[bootstrap.mounts]]
-host = "home"
-container = "/opal/home"
-read_only = false
-
-# The following are symlinks created by bootstrap.sh, mounted over
-# directories in the above HOME
-
-[[bootstrap.mounts]]
-host = "mounts/nixpkgs"
-container = "/opal/home/nix/nixpkgs"  # nixpkgs-update job (nix-conf merge)
-read_only = false
-
-[[bootstrap.mounts]]
-host = "mounts/ssh"
-container = "/opal/home/.ssh"
-read_only = true
-
-[[bootstrap.mounts]]
-host = "mounts/celler"
-container = "/opal/home/.config/celler"
-read_only = true
-
-[[bootstrap.mounts]]
-host = "mounts/gcroots"
-container = "/opal/gcroots"  # nix-ci build: results of the previous run
-read_only = false
-
-[[bootstrap.mounts]]
-host = "mounts/matrix"
-container = "/opal/home/.local/share/matrix-commander-rs"  # credentials for nix-ci push notifications
-read_only = false  # matrix-commander-rs updates its store there
-
-[[bootstrap.mounts]]
-host = "mounts/nix-config"
-container = "/opal/home/.config/nix"
-read_only = true
+  # nixpkgs-update job (nix-conf merge)
+  { host = "mounts/nixpkgs",    container = "/opal/home/nix/nixpkgs",                      read_only = false },
+  { host = "mounts/ssh",        container = "/opal/home/.ssh",                             read_only = true  },
+  { host = "mounts/celler",     container = "/opal/home/.config/celler",                   read_only = true  },
+  # nix-ci build: results of the previous run
+  { host = "mounts/gcroots",    container = "/opal/gcroots",                               read_only = false },
+  # Credentials for nix-ci push notifications; read-write because matrix-commander-rs updates its store there
+  { host = "mounts/matrix",     container = "/opal/home/.local/share/matrix-commander-rs", read_only = false },
+  { host = "mounts/nix-config", container = "/opal/home/.config/nix",                      read_only = true  },
+]

@@ -5,7 +5,7 @@
 #   nixpkgs-update: merge topic branches onto new nixos-unstable (in
 #                   ~/nix/nixpkgs) and push the result to wentasah/ci
 #                   (+ record it in wentasah/history)
-#                   writes ci-nixpkgs/ci.env
+#                   writes artifacts-nixpkgs/ci.env
 #
 # Then, two independent chains run:
 #
@@ -17,9 +17,9 @@
 #
 # Usage:
 #   nix-ci nixpkgs-update
-#   nix-ci update stable|unstable   # writes ci-update/{flake.lock,ci.env}
+#   nix-ci update stable|unstable   # writes artifacts-update/{flake.lock,ci.env}
 #   nix-ci build CHECK              # e.g. steelpick (from checks.<system>.steelpick)
-#                                   # writes ci-build/CHECK.{out,diff} (diff vs. the result last pushed)
+#                                   # writes artifacts-build/CHECK.{out,diff} (diff vs. the result last pushed)
 #   nix-ci push stable|unstable
 
 set -euo pipefail
@@ -27,9 +27,6 @@ set -x
 
 NIXPKGS_DIR=$HOME/nix/nixpkgs  # hardcoded in nix-conf merge
 STABLE_INPUTS=(nixpkgs-stable home-manager-stable)
-NIXPKGS_ARTIFACTS=ci-nixpkgs  # artifacts of the nixpkgs-update job
-UPDATE_ARTIFACTS=ci-update  # artifacts of the update jobs
-BUILD_ARTIFACTS=ci-build    # artifacts of the build jobs (opal mounts $UPDATE_ARTIFACTS read-only there)
 NOTIFY_CHECKS=(steelpick)  # send diffs (after push) and build failures of these to Matrix
 MAX_RETRIES=2  # rerun unstable chain after up to this many consecutive failures
 # Persistent across runs (HOME of the jobs is persistent, see .opal/bootstrap.sh)
@@ -50,8 +47,8 @@ fetch_branch() {
 cmd_nixpkgs_update() {
     local nix_conf env
     nix_conf=$(realpath bin/nix-conf)
-    mkdir -p "$NIXPKGS_ARTIFACTS"
-    env=$(realpath "$NIXPKGS_ARTIFACTS")/ci.env
+    mkdir -p artifacts-nixpkgs
+    env=$PWD/artifacts-nixpkgs/ci.env
     echo "NIX_CI_NIXPKGS_UPDATED=0" > "$env"
     cd "$NIXPKGS_DIR"
     git diff-index --quiet HEAD -- || die "$NIXPKGS_DIR is dirty"
@@ -67,12 +64,12 @@ cmd_nixpkgs_update() {
         echo "wentasah/ci is up to date"
         return
     fi
-    git push --force wentasah HEAD:ci
     local old_commit new_commit
     old_commit=$(git rev-parse history)
     new_commit=$(git commit-tree -p "$old_commit" -p HEAD "HEAD^{tree}" -m "update history branch")
     git update-ref refs/heads/history "$new_commit" "$old_commit"
-    git push wentasah history
+    # Force-push only ci (+); history must fast-forward
+    git push --atomic wentasah +HEAD:ci history
     echo "NIX_CI_NIXPKGS_UPDATED=1" > "$env"
 }
 
@@ -103,13 +100,13 @@ should_run_unstable() {
 
 cmd_update() {
     local branch=$1 inputs old
-    mkdir -p "$UPDATE_ARTIFACTS"
+    mkdir -p artifacts-update
     # Build exactly what is committed (opal snapshots include dirty changes)
     git reset --quiet --hard HEAD
     old=$(fetch_branch "$branch")
 
     if [[ $branch == unstable ]] && ! should_run_unstable "$old"; then
-        echo "NIX_CI_UPDATED=0" > "$UPDATE_ARTIFACTS/ci.env"
+        echo "NIX_CI_UPDATED=0" > artifacts-update/ci.env
         return
     fi
 
@@ -128,9 +125,9 @@ cmd_update() {
         [[ $branch == unstable ]] && set_failures 0
     fi
 
-    cp flake.lock "$UPDATE_ARTIFACTS/flake.lock"
+    cp flake.lock artifacts-update/flake.lock
     # NIX_CI_BRANCH: for diff_and_root in the build jobs
-    printf 'NIX_CI_UPDATED=%s\nNIX_CI_BRANCH=%s\n' "$updated" "$branch" > "$UPDATE_ARTIFACTS/ci.env"
+    printf 'NIX_CI_UPDATED=%s\nNIX_CI_BRANCH=%s\n' "$updated" "$branch" > artifacts-update/ci.env
 }
 
 # Exit successfully unless the update job of this chain updated something
@@ -138,9 +135,10 @@ exit_unless_updated() {
     [[ ${NIX_CI_UPDATED:-} == 1 ]] || { echo "Nothing updated - skipping $1"; exit 0; }
 }
 
+# (in the build jobs, opal mounts artifacts-update read-only)
 use_updated_lock() {
-    [[ -f $UPDATE_ARTIFACTS/flake.lock ]] || die "$UPDATE_ARTIFACTS/flake.lock missing (artifact of the update job)"
-    cp --remove-destination "$UPDATE_ARTIFACTS/flake.lock" flake.lock
+    [[ -f artifacts-update/flake.lock ]] || die "artifacts-update/flake.lock missing (artifact of the update job)"
+    cp --remove-destination artifacts-update/flake.lock flake.lock
 }
 
 cmd_build() {
@@ -152,15 +150,15 @@ cmd_build() {
                jq -r --arg n "$name" 'to_entries[] | select(.value | index($n)) | "\(.key).\($n)"')
     [[ -n $attr ]] || die "check '$name' not found"
     [[ $attr != *$'\n'* ]] || die "check '$name' exists for multiple systems: "$attr
-    mkdir -p "$BUILD_ARTIFACTS"
+    mkdir -p artifacts-build
     # Log goes to the job log and $name.log (for notify_build_failure)
-    if ! nix build -L --no-link --print-out-paths ".#checks.$attr" 2>&1 > "$BUILD_ARTIFACTS/$name.out" |
-            tee "$BUILD_ARTIFACTS/$name.log"; then
-        rm -f "$BUILD_ARTIFACTS/$name.out"
-        notify_build_failure "$name" "$BUILD_ARTIFACTS/$name.log"
+    if ! nix build -L --no-link --print-out-paths ".#checks.$attr" 2>&1 > "artifacts-build/$name.out" |
+            tee "artifacts-build/$name.log"; then
+        rm -f "artifacts-build/$name.out"
+        notify_build_failure "$name" "artifacts-build/$name.log"
         die "build of $name failed"
     fi
-    out=$(cat "$BUILD_ARTIFACTS/$name.out")  # also for record_pushed
+    out=$(cat "artifacts-build/$name.out")  # also for record_pushed
     [[ -n ${CELLER_CACHE:-} ]] && celler push "$CELLER_CACHE" $out
     [[ -z ${NIX_CI_GCROOTS:-} ]] || diff_and_root "$name" "$out"
 }
@@ -174,7 +172,7 @@ diff_and_root() {
     local name=$1 out=$2 root=$NIX_CI_GCROOTS/$1
     local pushed=$NIX_CI_GCROOTS/${NIX_CI_BRANCH:?}/$1
     if [[ -L $pushed ]]; then
-        dix --color=never diff "$(readlink "$pushed")" "$out" | tee "$BUILD_ARTIFACTS/$name.diff"
+        dix --color=never diff "$(readlink "$pushed")" "$out" | tee "artifacts-build/$name.diff"
     else
         echo "No result of $name pushed to $NIX_CI_BRANCH - no diff"
     fi
@@ -209,14 +207,14 @@ cmd_push() {
 }
 
 # Record what was pushed to $1: GC roots of the build results
-# (ci-build/*.out) in $NIX_CI_GCROOTS/$1/CHECK and the pushed
+# (artifacts-build/*.out) in $NIX_CI_GCROOTS/$1/CHECK and the pushed
 # commit in $NIX_CI_GCROOTS/$1/commit. Used by `nix-conf copy`.
 record_pushed() {
     local branch=$1 commit=$2 dir f name
     [[ -n ${NIX_CI_GCROOTS:-} ]] || return 0
     dir=$NIX_CI_GCROOTS/$branch
     mkdir -p "$dir"
-    for f in "$BUILD_ARTIFACTS"/*.out; do
+    for f in artifacts-build/*.out; do
         [[ -f $f ]] || continue
         name=$(basename "$f" .out)
         ln -sfn "$(cat "$f")" "$dir/$name"
@@ -241,7 +239,7 @@ md_code() { sed 's/^/    /'; }
 notify_success_diff() {
     local branch=$1 subject=$2 name f msg="" files=()
     for name in "${NOTIFY_CHECKS[@]}"; do
-        f=$BUILD_ARTIFACTS/$name.diff
+        f=artifacts-build/$name.diff
         [[ -s $f ]] || continue
         msg+=$'\n\n'"$name:"$'\n\n'"$(md_code < "$f")"
         files+=("$f")
