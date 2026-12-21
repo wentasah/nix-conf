@@ -27,6 +27,17 @@ default:
 variables:
   CELLER_CACHE: wsh  # leave empty to not push build results to celler
 
+# Update my nixpkgs fork (works in ~/nix/nixpkgs on the CI host)
+nixpkgs-update:
+  stage: nixpkgs
+  script:
+    - bin/nix-ci nixpkgs-update
+  artifacts:
+    paths:
+      - artifacts-nixpkgs/
+    reports:
+      dotenv: artifacts-nixpkgs/ci.env  # NIX_CI_NIXPKGS_UPDATED for update-unstable
+
 .update:
   stage: update
   script:
@@ -51,17 +62,6 @@ variables:
   stage: push
   script:
     - bin/nix-ci push "$BRANCH"
-
-# Update my nixpkgs fork (works in ~/nix/nixpkgs on the CI host)
-nixpkgs-update:
-  stage: nixpkgs
-  script:
-    - bin/nix-ci nixpkgs-update
-  artifacts:
-    paths:
-      - artifacts-nixpkgs/
-    reports:
-      dotenv: artifacts-nixpkgs/ci.env  # NIX_CI_NIXPKGS_UPDATED for update-unstable
 
 # Stable chain
 
