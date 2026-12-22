@@ -436,40 +436,29 @@ parent_parser.add_argument("-i", "--iets", action="store_true",
                            help="Use iets instead of nix")
 subparsers = parser.add_subparsers(required=True)
 
-parser_update = subparsers.add_parser('update', parents=[parent_parser])
-parser_update.add_argument("nix_args", nargs='*')
-parser_update.set_defaults(func=lambda args: update(args.host, get_nix_args(args), args.iets))
 
-parser_build = subparsers.add_parser('build', parents=[parent_parser])
-parser_build.add_argument("nix_args", nargs='*')
-parser_build.set_defaults(func=lambda args: build(args.host, get_nix_args(args), args.iets))
+def cmd(name, func, *positional, parents=(), help=None):
+    """Add subcommand `name` running func(args), with positional arguments given as (name, type) pairs."""
+    p = subparsers.add_parser(name, parents=list(parents), help=help)
+    for arg, typ in positional:
+        p.add_argument(arg, type=typ)
+    p.set_defaults(func=func)
+    return p
 
-parser_copy = subparsers.add_parser('copy')
-parser_copy.set_defaults(func=lambda args: copy(args.host))
 
-parser_merge = subparsers.add_parser('merge')
-parser_merge.set_defaults(func=lambda args: merge_nixpkgs_topics_into_master())
-
-parser_switch = subparsers.add_parser('switch')
-parser_switch.set_defaults(func=lambda args: switch(args.host))
-
-parser_boot = subparsers.add_parser('boot')
-parser_boot.set_defaults(func=lambda args: switch(args.host, method='boot'))
-
-parser_push = subparsers.add_parser('push')
-parser_push.set_defaults(func=lambda args: push())
-
-parser_stable = subparsers.add_parser('update-stable', help="Update nixpkgs-stable on the stable branch (in ~/nix/conf-stable)")
-parser_stable.set_defaults(func=lambda args: update_stable())
-
-parser_add_pr = subparsers.add_parser('add-pr')
-parser_add_pr.add_argument("pr_num", type=int)
-parser_add_pr.add_argument("branch", type=str)
-parser_add_pr.set_defaults(func=lambda args: add_pr(args.pr_num, args.branch))
-
-parser_add_commits = subparsers.add_parser('add-commits')
-parser_add_commits.add_argument("branch", type=str)
-parser_add_commits.set_defaults(func=lambda args: add_commits(args.branch))
+cmd('update', lambda a: update(a.host, get_nix_args(a), a.iets),
+    parents=[parent_parser]).add_argument("nix_args", nargs='*')
+cmd('build', lambda a: build(a.host, get_nix_args(a), a.iets),
+    parents=[parent_parser]).add_argument("nix_args", nargs='*')
+cmd('copy', lambda a: copy(a.host))
+cmd('merge', lambda a: merge_nixpkgs_topics_into_master())
+cmd('switch', lambda a: switch(a.host))
+cmd('boot', lambda a: switch(a.host, method='boot'))
+cmd('push', lambda a: push())
+cmd('update-stable', lambda a: update_stable(),
+    help="Update nixpkgs-stable on the stable branch (in ~/nix/conf-stable)")
+cmd('add-pr', lambda a: add_pr(a.pr_num, a.branch), ("pr_num", int), ("branch", str))
+cmd('add-commits', lambda a: add_commits(a.branch), ("branch", str))
 
 args = parser.parse_args()
 verbose = not args.quiet
