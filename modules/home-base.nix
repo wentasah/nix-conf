@@ -176,7 +176,6 @@ in
     python3Packages.python-lsp-server
     # radicle-tui # broken <2026-11-13 Fri>
     rainfrog
-    ranger
     redo-apenwarr
     repgrep
     restic
