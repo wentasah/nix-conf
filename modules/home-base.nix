@@ -11,7 +11,6 @@ let
   globalPerlPackages = (pp: with pp; [
     PerlLanguageServer
   ]);
-  lazydocs = pkgs.callPackage ../pkgs/lazydocs.nix { };
 in
 {
   imports = [
@@ -101,7 +100,6 @@ in
     jo
     jq
     just
-    lazydocs
     lemminx
     (lib.hiPrio outils)   # collides with ts from moreutils
     (lib.hiPrio parallel) # Prefer this over parallel from moreutils
