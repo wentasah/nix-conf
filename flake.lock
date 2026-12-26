@@ -735,13 +735,12 @@
     },
     "nixpkgs_2": {
       "locked": {
-        "lastModified": 1797460341,
-        "narHash": "sha256-GFlqtV3OvfntRebQhvGJKHWlgcYP5u2WtRVq8vbnIkY=",
-        "ref": "refs/heads/master",
-        "rev": "2b3ca6b4364ef62ed528bd2a7a6ce2ac556b8aa3",
-        "revCount": 1143926,
-        "type": "git",
-        "url": "file:///home/wsh/nix/nixpkgs"
+        "lastModified": 1798133650,
+        "narHash": "sha256-WGbnVxvRvyfdrzyUUo/zLQcpmKpL07rkrduY26135Bk=",
+        "owner": "wentasah",
+        "repo": "nixpkgs",
+        "rev": "7ab011129bd4d48453c1aacd3e739637a0d27b89",
+        "type": "github"
       },
       "original": {
         "owner": "wentasah",
