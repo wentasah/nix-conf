@@ -11,7 +11,6 @@ let
   globalPerlPackages = (pp: with pp; [
     PerlLanguageServer
   ]);
-  lazydocs = pkgs.callPackage ../pkgs/lazydocs.nix { };
 in
 {
   imports = [
@@ -54,7 +53,7 @@ in
     d2
     daemontools
     delta
-    devenv
+    #devenv # broken <2026-12-26 Sat>
     dix
     dot-language-server
     doxygen_gui
@@ -101,7 +100,6 @@ in
     jo
     jq
     just
-    lazydocs
     lemminx
     (lib.hiPrio outils)   # collides with ts from moreutils
     (lib.hiPrio parallel) # Prefer this over parallel from moreutils
@@ -134,7 +132,7 @@ in
     nix-bisect
     nix-diff
     nix-doc
-    nix-du
+    #nix-du # broken <2026-12-26 Sat>
     nix-eval-jobs
     nix-fast-build
     nix-init
@@ -176,7 +174,6 @@ in
     python3Packages.python-lsp-server
     # radicle-tui # broken <2026-11-13 Fri>
     rainfrog
-    ranger
     redo-apenwarr
     repgrep
     restic
