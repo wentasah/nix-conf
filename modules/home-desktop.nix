@@ -33,7 +33,7 @@
       nativeMessagingHosts = [ keepassxc ];
     };
     xdot' = xdot.overrideAttrs (old: {
-      version = "1.6wsh";
+      version = "1.6-unstable-2026-03-19wsh";
       src = fetchFromGitHub {
         owner = "jrfonseca";
         repo = "xdot.py";
@@ -120,7 +120,7 @@
     ptyxis
     qimgv
     qpwgraph
-    rquickshare
+    #rquickshare # broken <2026-12-26 Sat>
     rustdesk-flutter
     screenkey
     shotcut
