@@ -54,7 +54,7 @@ in
     d2
     daemontools
     delta
-    devenv
+    #devenv # broken <2026-12-26 Sat>
     dix
     dot-language-server
     doxygen_gui
