@@ -33,7 +33,7 @@
       nativeMessagingHosts = [ keepassxc ];
     };
     xdot' = xdot.overrideAttrs (old: {
-      version = "1.6wsh";
+      version = "1.6-unstable-2026-03-19wsh";
       src = fetchFromGitHub {
         owner = "jrfonseca";
         repo = "xdot.py";
