@@ -134,7 +134,7 @@ in
     nix-bisect
     nix-diff
     nix-doc
-    nix-du
+    #nix-du # broken <2026-12-26 Sat>
     nix-eval-jobs
     nix-fast-build
     nix-init

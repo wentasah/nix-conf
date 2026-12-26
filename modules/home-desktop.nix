@@ -120,7 +120,7 @@
     ptyxis
     qimgv
     qpwgraph
-    rquickshare
+    #rquickshare # broken <2026-12-26 Sat>
     rustdesk-flutter
     screenkey
     shotcut

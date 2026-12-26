@@ -1,8 +1,8 @@
 { config, pkgs, ... }:
 {
   environment.systemPackages = with pkgs; [
-    fastdds
-    fastcdr
+    #fastdds # broken <2026-12-26 Sat>
+    #fastcdr # broken <2026-12-26 Sat>
     foonathan-memory
     fastddsgen
   ];
