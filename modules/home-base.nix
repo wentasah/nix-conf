@@ -198,6 +198,7 @@ in
     sshfs
     sshuttle
     sta
+    swaks
     systemctl-tui
     tailspin
     tectonic
