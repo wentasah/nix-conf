@@ -29,7 +29,6 @@ in
     aspellDicts.cs
     aspellDicts.en
     atop
-    celler
     babeltrace2
     bash-language-server
     bat
@@ -42,6 +41,7 @@ in
     btop
     cachix
     ccls
+    celler
     cloc
     cmake-language-server
     colmena
